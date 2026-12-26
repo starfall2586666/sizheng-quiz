@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>思政课在线答题（思政Ⅰ + 思政2）</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f0f2f5; color: #1f2937; line-height: 1.6;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+
+  /* 卡片 */
+  .card { background:#fff; border-radius:14px; box-shadow:0 2px 12px rgba(0,0,0,.06); padding:20px; margin-bottom:14px; }
+
+  /* 首页 */
+  h1 { font-size:22px; text-align:center; margin:8px 0 4px; }
+  .sub { text-align:center; color:#6b7280; font-size:13px; margin-bottom:18px; }
+  .setting-row { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid #f0f0f0; }
+  .setting-row:last-child { border-bottom:none; }
+  .setting-row label { font-size:15px; font-weight:500; }
+  .setting-row input[type=number] {
+    width:70px; padding:6px 8px; border:1px solid #d1d5db; border-radius:8px; font-size:15px; text-align:center;
+  }
+  .type-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .type-tag { padding:6px 12px; border-radius:20px; font-size:13px; background:#f3f4f6; color:#6b7280; cursor:pointer; border:1px solid transparent; user-select:none; }
+  .type-tag.on { background:#e0edff; color:#2563eb; border-color:#93c4fd; }
+
+  .btn {
+    display:block; width:100%; padding:14px; border:none; border-radius:10px;
+    background:#2563eb; color:#fff; font-size:16px; font-weight:600; cursor:pointer; margin-top:8px;
+  }
+  .btn:active { background:#1d4ed8; }
+  .btn.ghost { background:#f3f4f6; color:#374151; }
+  .btn.green { background:#16a34a; }
+  .btn-row { display:flex; gap:10px; }
+
+  /* 考试页 */
+  .topbar { position:sticky; top:0; z-index:10; background:#fff; border-radius:10px; padding:10px 14px;
+    display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.05); margin-bottom:14px; }
+  .timer { font-weight:700; color:#dc2626; font-variant-numeric:tabular-nums; }
+  .progress { font-size:13px; color:#6b7280; }
+  .qnum { display:inline-block; background:#e0edff; color:#2563eb; font-size:12px; padding:2px 8px; border-radius:6px; font-weight:600; margin-right:6px; }
+  .qtype { display:inline-block; background:#fef3c7; color:#b45309; font-size:12px; padding:2px 8px; border-radius:6px; font-weight:600; }
+  .qstem { font-size:16px; font-weight:500; margin:12px 0 14px; }
+  .options { display:flex; flex-direction:column; gap:10px; }
+  .opt {
+    display:flex; align-items:flex-start; gap:10px; padding:12px; border:1.5px solid #e5e7eb;
+    border-radius:10px; cursor:pointer; transition:.15s;
+  }
+  .opt.selected { border-color:#2563eb; background:#eff6ff; }
+  .opt .key { font-weight:700; color:#2563eb; min-width:20px; }
+  .blank-input {
+    width:100%; padding:10px 12px; border:1.5px solid #e5e7eb; border-radius:10px; font-size:15px;
+  }
+  .blank-input:focus { outline:none; border-color:#2563eb; }
+  .nav-btns { display:flex; gap:10px; margin-top:18px; }
+  .nav-btns .btn { margin-top:0; }
+
+  /* 答题卡 */
+  .sheet-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-top:10px; }
+  .sheet-cell {
+    aspect-ratio:1; display:flex; align-items:center; justify-content:center;
+    border-radius:8px; font-size:14px; font-weight:600; background:#f3f4f6; color:#6b7280; cursor:pointer;
+  }
+  .sheet-cell.answered { background:#2563eb; color:#fff; }
+  .sheet-cell.current { outline:2px solid #f59e0b; }
+
+  /* 结果页 */
+  .score-ring { text-align:center; padding:20px 0; }
+  .score-num { font-size:48px; font-weight:800; color:#2563eb; }
+  .score-total { font-size:18px; color:#6b7280; }
+  .score-desc { font-size:14px; color:#6b7280; margin-top:4px; }
+  .review-q { padding:14px 0; border-bottom:1px solid #f0f0f0; }
+  .review-q:last-child { border-bottom:none; }
+  .review-stem { font-size:15px; font-weight:500; margin-bottom:8px; }
+  .review-line { font-size:14px; margin:3px 0; }
+  .right { color:#16a34a; } .wrong { color:#dc2626; }
+  .tag-correct { font-size:12px; background:#dcfce7; color:#16a34a; padding:1px 6px; border-radius:4px; }
+  .tag-wrong { font-size:12px; background:#fee2e2; color:#dc2626; padding:1px 6px; border-radius:4px; }
+  .explain { font-size:13px; color:#6b7280; background:#f9fafb; padding:8px 10px; border-radius:8px; margin-top:6px; }
+
+  .hidden { display:none; }
+  .stat-overall{font-size:15px;font-weight:600;color:#2563eb;margin:12px 0 10px;}
+  .st-row{display:flex;align-items:center;gap:8px;margin:9px 0;font-size:12px;color:#4b5563;}
+  .st-name{width:34px;flex:none;}
+  .st-bar{flex:1;height:7px;background:#eef0f3;border-radius:5px;overflow:hidden;}
+  .st-fill{height:100%;border-radius:5px;transition:width .35s;}
+  .st-num{width:98px;text-align:right;flex:none;color:#6b7280;font-variant-numeric:tabular-nums;}
+  .st-empty{font-size:12px;color:#9ca3af;}
+  .prog-bar{height:9px;background:#eef0f3;border-radius:6px;overflow:hidden;margin:12px 0 14px;}
+  .prog-fill{height:100%;width:0;background:linear-gradient(90deg,#2563eb,#4ade80);border-radius:6px;transition:width .35s;}
+  .prog-nums{display:flex;justify-content:space-around;align-items:baseline;text-align:center;}
+  .pn-big{font-size:26px;font-weight:800;color:#2563eb;}
+  .pn-rest{color:#f59e0b;}
+  .pn-mid{font-size:17px;font-weight:700;color:#374151;}
+  .pn-lab{font-size:12px;color:#6b7280;}
+  .prog-types{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;}
+  .pt{font-size:12px;padding:5px 9px;border-radius:8px;background:#f3f4f6;color:#4b5563;}
+  .pt b{color:#2563eb;}
+  .pt.full{background:#ecfdf5;color:#059669;}
+  .mode-tag,.src-tag{display:inline-block;padding:6px 12px;margin:4px 6px 4px 0;border-radius:14px;font-size:13px;background:#f3f4f6;color:#6b7280;cursor:pointer;border:1px solid transparent;}
+  .mode-tag.on{background:#eef2ff;color:#4f46e5;border-color:#c7d2fe;font-weight:600;}
+  .src-tag.on{background:#ecfdf5;color:#059669;border-color:#a7f3d0;font-weight:600;}
+  .wrong-item{font-size:13px;color:#374151;padding:9px 0;border-bottom:1px dashed #eef0f3;line-height:1.5;}
+  .wrong-item:last-child{border-bottom:none;}
+  .wrong-item .wi-stem{font-weight:600;}
+  .wrong-item .wi-ans{color:#059669;font-size:12px;margin-top:3px;}
+  .wrong-item .wi-meta{color:#9ca3af;font-size:11px;margin-top:2px;}
+  .inst{font-size:13px;padding:9px 12px;border-radius:8px;margin-bottom:10px;}
+  .inst.ok{background:#ecfdf5;color:#047857;}
+  .inst.no{background:#fef2f2;color:#b91c1c;}
+  .streak{font-size:11px;color:#f59e0b;font-weight:600;}
+  .tip { font-size:12px; color:#9ca3af; text-align:center; margin-top:10px; }
+/* ===== 课程切换 ===== */
+.course-tabs{display:flex;gap:8px;margin:10px 0 4px;}
+.course-tab{flex:1;padding:10px 6px;border:1px solid #d1d5db;border-radius:10px;background:#f9fafb;color:#374151;font-size:15px;cursor:pointer;transition:.15s;}
+.course-tab.on{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:600;}
+.course-tab:active{transform:scale(.97);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ========== 首页/设置 ========== -->
+  <div id="homePage">
+    <h1>📝 思政课在线答题</h1>
+    <p class="sub">2026秋学生复习题库 · 单选→多选→判断 顺序出卷 · 自动判分</p>
+    <div class="course-tabs" id="courseTabs">
+      <button type="button" class="course-tab on" data-c="1" onclick="switchCourse('1')">📘 思政Ⅰ</button>
+      <button type="button" class="course-tab" data-c="2" onclick="switchCourse('2')">📗 思政2</button>
+    </div>
+
+    <div class="card">
+      <div class="setting-row">
+        <label>抽题数量</label>
+        <input type="number" id="setCount" value="20" min="1" max="398">
+      </div>
+      <div class="setting-row">
+        <label>考试时长(分钟)</label>
+        <input type="number" id="setMinutes" value="20" min="0" max="180">
+      </div>
+      <div class="setting-row" style="display:block;">
+        <label>题型范围</label>
+        <div class="type-tags" id="typeTags">
+          <span class="type-tag on" data-t="single">单选题</span>
+          <span class="type-tag on" data-t="multiple">多选题</span>
+          <span class="type-tag on" data-t="judge">判断题</span>
+          <span class="type-tag" data-t="essay">论述题(自测不计分)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="setting-row" style="display:block;">
+        <label>出题模式</label>
+        <div class="type-tags" id="modeTags">
+          <span class="mode-tag on" data-m="exam">模拟考（乱序选项+计时）</span>
+          <span class="mode-tag" data-m="practice">练习（原序选项+不限时+即时反馈）</span>
+        </div>
+      </div>
+      <div class="setting-row" style="display:block;">
+        <label>题目来源</label>
+        <div class="type-tags" id="srcTags">
+          <span class="src-tag on" data-s="all">全题库随机</span>
+          <span class="src-tag" data-s="wrong">只刷错题本</span>
+          <span class="src-tag" data-s="unseen">只刷没做过的</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>练习时显示答案</label>
+        <input type="checkbox" id="setInstant" checked>
+      </div>
+    </div>
+
+    <button class="btn" onclick="startExam()">开始</button>
+
+    <div class="card" id="progressCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;">📊 我的刷题进度</strong>
+        <span style="font-size:12px;color:#6b7280;" id="progPct">0%</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+      <div class="prog-nums">
+        <div><span class="pn-big" id="progDone">0</span><span class="pn-lab"> 已刷</span></div>
+        <div><span class="pn-big pn-rest" id="progRest">398</span><span class="pn-lab"> 没做过</span></div>
+        <div><span class="pn-lab">共 </span><span class="pn-mid" id="progTotal">398</span><span class="pn-lab"> 题</span></div>
+      </div>
+      <div class="prog-types" id="progTypes"></div>
+      <p style="font-size:12px;color:#9ca3af;margin:10px 0 0;">抽到过即计入「已刷」（含未作答）；与错题本分开记录</p>
+      <button class="btn ghost" style="margin-top:10px;padding:9px;font-size:13px;" onclick="resetProgress()">重置刷题进度（不动错题本）</button>
+    </div>
+
+    <div class="card" id="statCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;">🎯 答题统计</strong>
+        <span style="font-size:12px;color:#6b7280;" id="statTotal">累计 0 次作答</span>
+      </div>
+      <div class="stat-overall" id="statOverall">还没开始答题</div>
+      <div id="statTypes"></div>
+      <p style="font-size:12px;color:#9ca3af;margin:10px 0 0;">练习模式判定一次、模拟考交卷一次，各记 1 次；论述题不计入</p>
+      <button class="btn ghost" style="margin-top:10px;padding:9px;font-size:13px;" onclick="resetStats()">清空答题统计（不动进度与错题本）</button>
+    </div>
+
+    <div class="card" id="wrongCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;">📕 我的错题本</strong>
+        <span style="font-size:12px;color:#6b7280;" id="wrongStat">0 题</span>
+      </div>
+      <p style="font-size:12px;color:#9ca3af;margin:8px 0 10px;">答错自动收录，练习中连续答对 2 次自动移出</p>
+      <div id="wrongList"></div>
+      <div class="btn-row">
+        <button class="btn ghost" onclick="exportWrong()">导出错题</button>
+        <button class="btn ghost" onclick="clearWrong()">清空</button>
+      </div>
+    </div>
+
+    <p class="tip">题库共 <span id="bankCount">0</span> 题：<span id="bankDetail"></span><br>错题本存在本地浏览器，换设备不同步</p>
+  </div>
+
+  <!-- ========== 考试页 ========== -->
+  <div id="examPage" class="hidden">
+    <div class="topbar">
+      <span class="progress" id="progress">1 / 10</span>
+      <span class="timer" id="timer">15:00</span>
+    </div>
+
+    <div class="card">
+      <div>
+        <span class="qnum" id="qNum">第1题</span>
+        <span class="qtype" id="qType">单选题</span>
+      </div>
+      <div class="qstem" id="qStem"></div>
+      <div id="answerArea"></div>
+      <div id="confirmWrap" class="hidden"><button class="btn green" style="margin-top:6px;" onclick="confirmMulti()">✓ 确认作答（勾完后点这里看结果）</button></div>
+      <div id="instFeedback"></div>
+
+      <div class="nav-btns">
+        <button class="btn ghost" onclick="prevQ()">上一题</button>
+        <button class="btn" id="nextBtn" onclick="nextQ()">下一题</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;">答题卡</strong>
+        <span style="font-size:12px;color:#6b7280;" id="answeredCount">已答 0 题</span>
+      </div>
+      <div class="sheet-grid" id="sheetGrid"></div>
+      <button class="btn green" style="margin-top:14px;" onclick="submitExam()">交卷</button>
+    </div>
+  </div>
+
+  <!-- ========== 结果页 ========== -->
+  <div id="resultPage" class="hidden">
+    <div class="card">
+      <div class="score-ring">
+        <div><span class="score-num" id="scoreNum">0</span><span class="score-total"> / <span id="scoreTotal">100</span> 分</span></div>
+        <div class="score-desc" id="scoreDesc"></div>
+        <div style="font-size:12px;color:#9ca3af;margin-top:6px;" id="resultProgress"></div>
+        <div style="font-size:12px;color:#9ca3af;margin-top:4px;" id="resultStats"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" onclick="goHome()">返回首页</button>
+        <button class="btn" onclick="restartWrong()">重做错题</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:16px;">答题回顾</strong>
+      <div id="reviewList" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   题库数据区 —— 把你的题库转换后替换 QUESTION_BANK 即可
+   题型 type: single(单选) / multiple(多选) / judge(判断) / blank(填空简答)
+   answer: 单选/判断填选项字母如 "B"；多选填 "ABC"；填空填数组(可多个可接受答案)
+   ============================================================ */
+const BANK1 = [{"type":"single","stem":"（ ）是近代以来中国人民的共同梦想，是中国共产党矢志不渝的奋斗目标。","src":"单选·1","options":{"A":"推动中国与世界携手并进","B":"实现中华民族伟大复兴","C":"科技、教育、人才同步发展","D":"跨越中等收入陷阱"},"answer":"B"},{"type":"single","stem":"党的十八大以来，以习近平同志为核心的党中央团结带领全党全国各族人民，坚持以（ ）全面推进中华民族伟大复兴。","src":"单选·2","options":{"A":"中国特色社会主义","B":"党的创新理论","C":"实现共同富裕","D":"中国式现代化"},"answer":"D"},{"type":"single","stem":"党的二十大提出的（ ），是习近平新时代中国特色社会主义思想的世界观、方法论和贯穿其中的立场观点方法的重要体现。","src":"单选·3","options":{"A":"“三个务必”","B":"“六个必须坚持”","C":"“五个必由之路”","D":"中国式现代化"},"answer":"B"},{"type":"single","stem":"民主不是可口可乐、美国生产原浆，全世界一个味道。如果地球上只有一种模式、一种文明，这个世界就失去了生机，没有了活力。中国实行的社会主义民主政治，是一种（ ）","src":"单选·4","options":{"A":"全过程人民民主","B":"体现每个人意志的最广泛的民主","C":"人民民主","D":"体现每个人利益的民主"},"answer":"A"},{"type":"single","stem":"（ ）是中国共产党人的境界格局，体现了马克思主义追求人类进步和解放的崇高理想。","src":"单选·5","options":{"A":"坚持胸怀天下","B":"坚持守正创新","C":"坚持问题导向","D":"坚持系统观念"},"answer":"A"},{"type":"single","stem":"（ ）是国家治理的基石，城乡社区是社会治理最基本的单元，是党和政府联系、服务居民群众的“最后一公里”。","src":"单选·6","options":{"A":"改善民生","B":"人民当家作主","C":"基层治理","D":"为人民服务"},"answer":"C"},{"type":"single","stem":"（ ）把习近平新时代中国特色社会主义思想确立为党必须长期坚持的指导思想。","src":"单选·7","options":{"A":"党的十八大","B":"党的十九大","C":"党的二十大","D":"党的二十届一中全会"},"answer":"B"},{"type":"single","stem":"一直以来，中国共产党人思考的基本问题是（ ）","src":"单选·8","options":{"A":"什么是社会主义、怎样建设社会主义","B":"什么是中国特色社会主义，怎样建设中国特色社会主义","C":"什么是共产主义，怎样建设共产主义","D":"什么是科学社会主义，怎么建设科学社会主义"},"answer":"A"},{"type":"single","stem":"（ ）是新时代党和国家事业取得历史性成就、发生历史性变革的决定性因素，是党和人民应对一切不确定性的最大确定性、最大底气、最大保证。","src":"单选·9","options":{"A":"“两个确立”","B":"“四个自信”","C":"“两个维护”","D":"“三个务必”"},"answer":"A"},{"type":"single","stem":"（ ）是党和人民历经千辛万苦、付出巨大代价取得的根本成就，是实现中华民族伟大复兴的必由之路。","src":"单选·10","options":{"A":"改革开放","B":"中国特色社会主义","C":"社会主义现代化","D":"中国式现代化"},"answer":"B"},{"type":"single","stem":"党的十八大以来，中国特色社会主义进入新时代，这是我国发展新的（ ）。","src":"单选·11","options":{"A":"历史维度","B":"战略方向","C":"战略格局","D":"历史方位"},"answer":"D"},{"type":"single","stem":"以（ ）为源头的中国共产党人精神谱系，是党带领人民战胜艰难险阻、取得一个又一个伟大胜利的精神丰碑，是中华民族的宝贵精神财富。","src":"单选·12","options":{"A":"伟大奋斗精神","B":"伟大革命精神","C":"伟大建党精神","D":"伟大开拓精神"},"answer":"C"},{"type":"single","stem":"（ ）是人类历史上的伟大创造，也是人类自我解放的伟大觉醒。","src":"单选·13","options":{"A":"科学社会主义","B":"唯物史观","C":"社会主义革命","D":"中国特色社会主义"},"answer":"A"},{"type":"single","stem":"（ ）是更基础、更广泛、更深厚的自信，是一个国家、一个民族发展中最基本、最深沉、最持久的力量。","src":"单选·14","options":{"A":"道路自信","B":"理论自信","C":"制度自信","D":"文化自信"},"answer":"D"},{"type":"single","stem":"“民惟邦本，本固邦宁。”民生是人民幸福之基、社会和谐之本。改善民生、实现发展成果人民共享，最重要最直接的方式是（ ）","src":"单选·15","options":{"A":"提高就业质量","B":"加强社会保障体系建设","C":"为人民群众提供全方位全周期健康服务","D":"收入分配"},"answer":"D"},{"type":"single","stem":"构建统筹各领域安全的新安全格局，维护重点领域国家安全是主阵地、主战场。（ ）这一重点领域的安全是立国之基。","src":"单选·16","options":{"A":"国土安全","B":"经济安全","C":"社会安全","D":"外部安全"},"answer":"A"},{"type":"single","stem":"党的十八大后，党面临的主要任务是，实现（ ），开启实现第二个百年奋斗目标新征程，朝着实现中华民族伟大复兴的宏伟目标继续前进。","src":"单选·17","options":{"A":"脱贫攻坚任务的胜利","B":"中国特色社会主义进入新时代","C":"第一个百年奋斗目标","D":"社会主义现代化"},"answer":"C"},{"type":"single","stem":"新时代我国社会主要矛盾的变化，是在社会主义初级阶段中发生的变化，（ ）对我国社会主义所处历史阶段的判断。","src":"单选·18","options":{"A":"正在进行","B":"未能进行","C":"已经改变","D":"没有改变"},"answer":"D"},{"type":"single","stem":"科学社会主义在21世纪的中国焕发出新的蓬勃生机，（ ）为人类实现现代化提供了新的选择，中国共产党和中国人民为解决人类面临的共同问题提供更多更好的中国智慧、中国方案、中国力量，为人类和平与发展崇高事业作出新的更大的贡献！","src":"单选·19","options":{"A":"中国式现代化","B":"中国特色社会主义","C":"供给侧结构性改革","D":"“四个全面”战略布局"},"answer":"A"},{"type":"single","stem":"（ ）是坚持和发展中国特色社会主义的行动指南。","src":"单选·20","options":{"A":"党的基本路线","B":"党的基本方略","C":"党的基本理论","D":"党的基本原则"},"answer":"C"},{"type":"single","stem":"中国共产党为什么能，中国特色社会主义为什么好，归根到底是马克思主义行，是（ ）。","src":"单选·21","options":{"A":"中国化时代化的马克思主义行","B":"中国式现代化行","C":"中华民族伟大复兴战略行","D":"人类社会发展规律行"},"answer":"A"},{"type":"single","stem":"2018年3月，（ ）通过的宪法修正案，郑重地把习近平新时代中国特色社会主义思想载入宪法。","src":"单选·22","options":{"A":"十三届全国人大一次会议","B":"十三届全国人大二次会议","C":"十四届全国人大一次会议","D":"十三届全国人大三次会议"},"answer":"A"},{"type":"single","stem":"（ ）是国家的生命线、人民的幸福线。","src":"单选·23","options":{"A":"党的基本路线","B":"党的基本方略","C":"党的基本理论","D":"党的群众路线"},"answer":"A"},{"type":"single","stem":"党的十九大概括的以（ ）为主要内容的基本方略，涵盖了坚持党的全面领导和全面从严治党，涵盖了“五位一体”总体布局和“四个全面”战略布局，涵盖了国防和军队建设、维护国家安全、“一国两制”和祖国统一、对外战略等方面，反映了我们党对建设中国特色社会主义的规律性认识。","src":"单选·24","options":{"A":"“十个明确”","B":"“十四个坚持”","C":"“十三个方面”","D":"“六个必须坚持”"},"answer":"B"},{"type":"single","stem":"（ ），是新的时代条件下坚持和发展中国特色社会主义、推进改革开放和社会主义现代化建设的战略抉择。","src":"单选·25","options":{"A":"“十个明确”","B":"“十四个坚持”","C":"“四个全面”战略布局","D":"“五位一体”总体布局"},"answer":"C"},{"type":"single","stem":"（ ）是前无古人的伟大事业，没有现成的方案可以遵循，必须随着时代、实践和科学的发展不断探索前进。","src":"单选·26","options":{"A":"马克思主义","B":"社会主义","C":"中国特色社会主义","D":"社会主义现代化"},"answer":"B"},{"type":"single","stem":"我国社会主义还处在（ ），我们还面临很多没有弄清楚的问题和待解的难题，对许多重大问题的认识和处理都还处在不断深化的过程之中，这一点也不容置疑。","src":"单选·27","options":{"A":"初级阶段","B":"高级阶段","C":"发展阶段","D":"困难阶段"},"answer":"A"},{"type":"single","stem":"要把握新的伟大斗争的历史特点，（ ），增强斗争本领，凝聚起全党全国各族人民的意志和力量，全力战胜一切可以预见和难以预见的风险挑战。","src":"单选·28","options":{"A":"坚持人民至上","B":"发扬斗争精神","C":"坚持马克思主义","D":"坚定初心使命"},"answer":"B"},{"type":"single","stem":"中国共产党人用自己的实践、奋斗和精神，不断揭示着（ ）的必然趋势，不断展现着社会主义制度的优越性和共产主义的光明前景。","src":"单选·29","options":{"A":"不同社会制度选择","B":"人类社会发展","C":"人类文明进步","D":"世界和平发展"},"answer":"B"},{"type":"single","stem":"必须坚持教育优先发展，把（ ）作为教育的根本任务，办好人民满意的教育。","src":"单选·30","options":{"A":"立德树人","B":"社会实践","C":"创新拔尖","D":"专业技术"},"answer":"A"},{"type":"single","stem":"（ ），习近平在庆祝中国共产党成立100周年大会上庄严宣告：“经过全党全国各族人民持续奋斗，我们实现了第一个百年奋斗目标，在中华大地上全面建成了小康社会，历史性地解决了绝对贫困问题，正在意气风发向着全面建成社会主义现代化强国的第二个百年奋斗目标迈进。”","src":"单选·31","options":{"A":"2018年7月1日","B":"2019年7月1日","C":"2021年7月1日","D":"2022年7月1日"},"answer":"C"},{"type":"single","stem":"（ ），标志着第一个百年奋斗目标胜利实现，国家更富强、人民更幸福、社会更稳定、环境更优美，人民获得感幸福感安全感显著提升，中华民族实现了从大幅落后于时代到大踏步赶上时代的新跨越。","src":"单选·32","options":{"A":"打赢脱贫攻坚战","B":"成为世界第二大经济体","C":"中国特色社会主义进入新时代","D":"如期全面建成小康社会"},"answer":"D"},{"type":"single","stem":"摆脱贫困一直是困扰全球发展和治理的突出难题，我国提前（ ）实现联合国2030年可持续发展议程减贫目标。","src":"单选·33","options":{"A":"10年","B":"15年","C":"20年","D":"25年"},"answer":"A"},{"type":"single","stem":"（ ）把我国建成富强民主文明和谐美丽的社会主义现代化强国。","src":"单选·34","options":{"A":"从2020年到2035年","B":"从2020年到2045年","C":"从2035年到2050年","D":"从2035年到本世纪中叶"},"answer":"D"},{"type":"single","stem":"新发展理念中，注重解决社会公平正义问题的是（ ）","src":"单选·35","options":{"A":"共享","B":"开放","C":"绿色","D":"协调"},"answer":"A"},{"type":"single","stem":"（ ）决定中国式现代化的根本性质。","src":"单选·36","options":{"A":"党的领导","B":"人民当家作主","C":"依法治国","D":"中国特色社会主义"},"answer":"A"},{"type":"single","stem":"（ ）是推进现代化最坚实的根基、最深厚的力量。","src":"单选·37","options":{"A":"文化","B":"中国共产党的领导","C":"人民","D":"中华文明"},"answer":"C"},{"type":"single","stem":"（ ）是中华民族精神之魂，是我们立党立国的重要原则。","src":"单选·38","options":{"A":"文化自信","B":"人民至上","C":"社会主义制度","D":"独立自主"},"answer":"D"},{"type":"single","stem":"（ ）是中国共产党和中国人民最显著的精神标识，是中国人民创造历史伟业的必由之路。","src":"单选·39","options":{"A":"自力更生","B":"团结奋斗","C":"斗争精神","D":"中国精神"},"answer":"B"},{"type":"single","stem":"（ ）是中国特色社会主义事业的坚强领导核心。","src":"单选·40","options":{"A":"人民","B":"工人阶级","C":"知识分子","D":"中国共产党"},"answer":"D"},{"type":"single","stem":"（ ）是实现中华民族伟大复兴的根本保证。","src":"单选·41","options":{"A":"人民当家作主","B":"社会主义法治国家","C":"中国共产党领导","D":"社会主义基本制度"},"answer":"C"},{"type":"single","stem":"中国共产党以（ ）作为行动指南，在实践中不断推进马克思主义中国化时代化，为坚持和完善中国特色社会主义制度提供强大理论优势。","src":"单选·42","options":{"A":"马克思主义中国化时代化","B":"人民共同富裕","C":"马克思主义","D":"如期全面建成小康社会"},"answer":"C"},{"type":"single","stem":"（ ）是中国特色社会主义制度优势的主要来源。","src":"单选·43","options":{"A":"中国共产党的自身优势","B":"科学社会主义","C":"社会主义改革开放","D":"“两个一百年”"},"answer":"A"},{"type":"single","stem":"（ ）是最彻底的自我革命，是全面从严治党的“必答题”。","src":"单选·44","options":{"A":"零容忍","B":"反腐败","C":"党内民主","D":"人民监督"},"answer":"B"},{"type":"single","stem":"维护（ ），是一个成熟的马克思主义执政党的重大建党原则。","src":"单选·45","options":{"A":"中国特色社会主义制度","B":"人民当家作主","C":"全面依法治国","D":"党中央权威和集中统一领导"},"answer":"D"},{"type":"single","stem":"中国共产党是以（ ）为根本组织原则和领导制度的马克思主义政党。","src":"单选·46","options":{"A":"社会主义","B":"民主集中制","C":"政治协商制度","D":"党内监督"},"answer":"B"},{"type":"single","stem":"中国共产党领导是国家治理体系的核心，（ ）是中国特色社会主义制度建设的关键。","src":"单选·47","options":{"A":"人民代表大会制度","B":"党的领导制度","C":"社会主义制度","D":"民主集中制"},"answer":"B"},{"type":"single","stem":"我国社会主义政治制度优越性的一个突出特点是党总揽全局、协调各方的领导核心作用，形象地说是“众星捧月”，这个“月”就是（ ）。","src":"单选·48","options":{"A":"人民","B":"工人","C":"知识分子","D":"中国共产党"},"answer":"D"},{"type":"single","stem":"新时代我国经济社会发展的鲜明主题是（ ）","src":"单选·49","options":{"A":"新发展阶段","B":"新发展理念","C":"新发展格局","D":"高质量发展"},"answer":"D"},{"type":"single","stem":"（ ）是新时代我国发展壮大的必由之路。","src":"单选·50","options":{"A":"坚持党的全面领导","B":"团结奋斗","C":"贯彻新发展理念","D":"中国特色社会主义"},"answer":"C"},{"type":"single","stem":"新发展理念中，（ ）注重的是解决发展动力问题。","src":"单选·51","options":{"A":"创新发展","B":"协调发展","C":"绿色发展","D":"共享发展"},"answer":"A"},{"type":"single","stem":"新发展理念中，（ ）注重的是解决发展不平衡问题。","src":"单选·52","options":{"A":"创新发展","B":"协调发展","C":"绿色发展","D":"共享发展"},"answer":"B"},{"type":"single","stem":"新发展理念中，（ ）注重的是解决人与自然和谐共生问题。","src":"单选·53","options":{"A":"创新发展","B":"协调发展","C":"绿色发展","D":"共享发展"},"answer":"C"},{"type":"single","stem":"新发展理念中，（ ）注重的是解决发展内外联动问题。","src":"单选·54","options":{"A":"创新发展","B":"协调发展","C":"开放发展","D":"共享发展"},"answer":"C"},{"type":"single","stem":"关于乡村振兴战略，下列说法不正确的是（ ）","src":"单选·55","options":{"A":"农民富裕是总要求","B":"农业农村现代化是总目标","C":"坚持农业农村优先发展是总方针","D":"建立健全城乡融合发展体制机制和政策体系是制度保障"},"answer":"A"},{"type":"single","stem":"（ ）是决定当代中国命运的关键一招，也是决定实现“两个一百年”奋斗目标，实现中华民族伟大复兴的关键一招。","src":"单选·56","options":{"A":"全面建设社会主义现代化强国","B":"改革开放","C":"全面依法治国","D":"全面从严治党"},"answer":"B"},{"type":"single","stem":"党的十八届三中全会也是划时代的，它（ ）。","src":"单选·57","options":{"A":"开启了改革开放和社会主义现代化建设历史新时期","B":"实现改革由局部探索、破冰突围到系统集成、全面深化的转变，开创了我国改革开放新局面。","C":"开启了中国特色社会主义新时代","D":"开启全面建设社会主义现代化国家新征程"},"answer":"B"},{"type":"single","stem":"全面深化改革总目标是一个内涵丰富的有机整体，其中（ ）规定了在根本方向指引下完善和发展中国特色社会主义制度的鲜明指向。","src":"单选·58","options":{"A":"完善和发展中国特色社会主义制度","B":"推进国家治理体系和治理能力现代化","C":"发挥中国特色社会主义制度的优越性","D":"推动各方面制度更加成熟更加定型"},"answer":"B"},{"type":"single","stem":"建设（ ）是全面建成社会主义现代化强国的战略先导，是实现高水平科技自立自强的重要支撑，是促进全体人民共同富裕的有效途径，是以中国式现代化全面推进中华民族伟大复兴的基础工程。","src":"单选·59","options":{"A":"教育强国","B":"科技强国","C":"人才强国","D":"经济强国"},"answer":"A"},{"type":"single","stem":"坚持系统思维，整体规划育人各个环节，整合利用各种资源，统筹协调各方力量，发挥家庭、学校、社会协同育人机制的作用，实现全员育人、全过程育人、全方位育人，属于着力解决好（）的问题。","src":"单选·60","options":{"A":"培养什么人","B":"怎样培养人","C":"为谁培养人","D":"谁来培养人"},"answer":"B"},{"type":"single","stem":"（ ）是发展教育的根本尺度。","src":"单选·61","options":{"A":"为党育人","B":"为国育才","C":"人民满意","D":"学生成才"},"answer":"C"},{"type":"single","stem":"打赢关键核心技术攻坚战，下列说法错误的是（ ）","src":"单选·62","options":{"A":"关键核心技术必须掌握在自己手中","B":"必须深入推进科技体制改革","C":"发挥新型举国体制优势开展科技攻关","D":"大力发展实体经济"},"answer":"D"},{"type":"single","stem":"我国的根本政治制度是（ ）","src":"单选·63","options":{"A":"人民代表大会制度","B":"中国共产党领导的多党合作和政治协商制度","C":"民族区域自治制度","D":"基层群众自治制度"},"answer":"A"},{"type":"single","stem":"在中国共产党领导下，人民内部各方面围绕改革发展稳定重大问题和涉及群众切身利益的实际问题，在决策之前和决策实施之中开展广泛协商，努力形成共识的重要民主形式是（）","src":"单选·64","options":{"A":"选举民主","B":"协商民主","C":"谈判民主","D":"代议民主"},"answer":"B"},{"type":"single","stem":"统一战线工作范围不包括（）","src":"单选·65","options":{"A":"民主党派成员","B":"无党派人士","C":"少数民族人士","D":"女性中共党员"},"answer":"D"},{"type":"single","stem":"下列不属于习近平法治思想的主要内容的是（ ）","src":"单选·66","options":{"A":"坚持党对全面依法治国的领导","B":"坚持以人民为中心","C":"坚持党的领导、人民当家作主、依法治国有机统一","D":"坚持抓住领导干部这个关键少数"},"answer":"C"},{"type":"single","stem":"全面依法治国的唯一正确道路是（ ）","src":"单选·67","options":{"A":"中国特色社会主义道路","B":"中国特色社会主义政治发展道路","C":"中国特色社会主义法治道路","D":"中国特色社会主义法制道路"},"answer":"C"},{"type":"single","stem":"我国人民法院对受理的民事案件、经济纠纷案件和轻微刑事案件进行的调解，是诉讼内调解。对于婚姻案件，诉讼内调解是必经的程序。至于其他民事案件是否进行调解，取决于当事人的自愿，调解不是必经程序。调解制度体现了下列哪方面中华优秀传统法律文化（ ）","src":"单选·68","options":{"A":"出礼入刑、隆礼重法的治国策略","B":"德主刑辅、明德慎罚的慎刑思想","C":"天下无讼、以和为贵的价值追求","D":"民为邦本、本固邦宁的民本理念"},"answer":"C"},{"type":"single","stem":"全面依法治国的总抓手是（）","src":"单选·69","options":{"A":"建设中国特色社会主义法治社会","B":"建设中国特色社会主义法治体系","C":"建设社会主义法治国家","D":"坚持中国共产党的领导"},"answer":"B"},{"type":"single","stem":"法治体系是国家治理体系的骨干工程。更好推进中国特色社会主义法治体系建设，必须加快形成（ ） ①完备的法律规范体系②高效的法治实施体系③严密的法治监督体系④有力的法治保障体系⑤完善的党内法规体系⑥普及的守法体系","src":"单选·70","options":{"A":"①②③④⑤⑥","B":"①②③④⑤","C":"①②③④","D":"①②③④⑥"},"answer":"B"},{"type":"single","stem":"“立善法于天下，则天下治；立善法于一国，则一国治”。表明更好推进中国特色社会主义法治体系建设，必须加快形成（ ）","src":"单选·71","options":{"A":"完备的法律规范体系","B":"高效的法治实施体系","C":"严密的法治监督体系","D":"有力的法治保障体系"},"answer":"A"},{"type":"single","stem":"2023年10月7日至8日，全国宣传思想文化工作会议在北京召开。会议最重要的成果就是首次提出了（ ）","src":"单选·72","options":{"A":"习近平经济思想","B":"习近平文化思想","C":"习近平宣传文化思想","D":"习近平生态文明思想"},"answer":"B"},{"type":"single","stem":"我们坚定文化自信的深厚基础源自于（ ）","src":"单选·73","options":{"A":"中华优秀传统文化","B":"革命文化","C":"社会主义先进文化","D":"中国特色社会主义伟大实践"},"answer":"A"},{"type":"single","stem":"（ ）是推动社会主义文化繁荣兴盛的唯一正确道路。","src":"单选·74","options":{"A":"坚持中国特色社会主义法治发展道路","B":"坚持中国特色社会主义政治发展道路","C":"坚持中国特色社会主义文化发展道路","D":"坚持中国特色社会主义生态发展道路"},"answer":"C"},{"type":"single","stem":"坚持马克思主义在意识形态领域指导地位的制度是中国特色社会主义制度体系的一项（）","src":"单选·75","options":{"A":"根本制度","B":"基本制度","C":"重要制度","D":"其它"},"answer":"A"},{"type":"single","stem":"传承发展中华优秀传统文化，要深刻把握中华文明的突出特性。下列属于中华文明的突出特性的是（） ①连续性 ②创新性 ③统一性 ④多样性 ⑤包容性 ⑥和平性","src":"单选·76","options":{"A":"①②③④⑤⑥","B":"①②③④⑤","C":"①②④⑤⑥","D":"①②③⑤⑥"},"answer":"D"},{"type":"single","stem":"一个国家的文化软实力，从根本上说，取决于其（ ）","src":"单选·77","options":{"A":"国际传播能力","B":"国家的综合国力","C":"核心价值观的生命力、凝聚力、感召力","D":"国际话语权"},"answer":"C"},{"type":"single","stem":"党的十八大以来，以习近平同志为核心的党中央坚持（ ）的发展思想，在发展中保障和改善民生，加强和创新社会治理，人民生活全方位改善,人民获得感幸福感安全感不断增强。","src":"单选·78","options":{"A":"中国共产党领导","B":"社会主义本质","C":"中国特色社会主义制度","D":"以人民为中心"},"answer":"D"},{"type":"single","stem":"（ ）是坚持立党为公、执政为民的本质要求。","src":"单选·79","options":{"A":"中华民族伟大复兴","B":"增进民生福祉","C":"共同富裕","D":"民生"},"answer":"B"},{"type":"single","stem":"关注（ ）本身的发展，是社会主义和资本主义的根本区别之一。","src":"单选·80","options":{"A":"社会","B":"人","C":"公民","D":"经济"},"answer":"B"},{"type":"single","stem":"（ ）是解决民生问题的“总钥匙”。","src":"单选·81","options":{"A":"保障","B":"扶贫","C":"创新","D":"发展"},"answer":"D"},{"type":"single","stem":"（ ）是民生之源，是改善民生、实现发展成果由人民共享最重要最直接的方式。","src":"单选·82","options":{"A":"收入分配","B":"分配制度","C":"社会保障","D":"生活幸福"},"answer":"A"},{"type":"single","stem":"（ ）是促进共同富裕的基础性制度。","src":"单选·83","options":{"A":"经济制度","B":"分配制度","C":"社会制度","D":"政治制度"},"answer":"B"},{"type":"single","stem":"（ ）是最基本的民生，是劳动者赖以生存和发展的基础、共享经济发展成果的基本条件，关系到亿万劳动者及其家庭的切身利益。","src":"单选·84","options":{"A":"社会保障","B":"教育","C":"就业","D":"医疗"},"answer":"C"},{"type":"single","stem":"（ ）是社会文明进步的基础，是民族昌盛和国家富强的重要标志，是促进人的全面发展的必然要求。","src":"单选·85","options":{"A":"改善民生","B":"社会保障体系","C":"人民健康","D":"就业"},"answer":"C"},{"type":"single","stem":"中国特色大国外交以（ ）为总目标，始终坚持维护世界和平、促进共同发展的宗旨。","src":"单选·86","options":{"A":"和平发展","B":"推动构建人类命运共同体","C":"合作共赢","D":"“一带一路”"},"answer":"B"},{"type":"single","stem":"理念是完善社会治理体系的先导，必须坚持（ ）的社会治理理念。","src":"单选·87","options":{"A":"科学实效","B":"系统化专业化","C":"共建共治共享","D":"创新协调发展"},"answer":"C"},{"type":"single","stem":"充分发挥（ ）领导核心作用，把党的领导贯穿社会治理全过程各环节。","src":"单选·88","options":{"A":"政府机构","B":"居民社区","C":"基层党组织","D":"中国共产党"},"answer":"C"},{"type":"single","stem":"社区社会治理成效很大程度取决于（ ）能力和水平。","src":"单选·89","options":{"A":"市域社会治理","B":"改善人民生活","C":"基层党组织","D":"政府机构"},"answer":"A"},{"type":"single","stem":"（ ）是关系中华民族永续发展的根本大计。","src":"单选·90","options":{"A":"生态文明建设","B":"保护环境","C":"绿色低碳","D":"生物多样性"},"answer":"A"},{"type":"single","stem":"（ ）是工业文明发展到一定阶段的产物，是人类社会进步的重大成果。","src":"单选·91","options":{"A":"农业文明","B":"生态文明","C":"政治文明","D":"人类文明"},"answer":"B"},{"type":"single","stem":"以下思想不是中华文明的鲜明特色和独特标识的是（ ）","src":"单选·92","options":{"A":"天地与我并生","B":"我思故我在","C":"而万物与我为一","D":"天人合一"},"answer":"B"},{"type":"single","stem":"（ ），这是重要的发展理念，也是推进现代化建设的重大原则。","src":"单选·93","options":{"A":"生态文明建设","B":"山水林田湖草沙治理","C":"绿水青山就是金山银山","D":"人与自然和谐共生"},"answer":"C"},{"type":"single","stem":"习近平指出：“（ ）是最公平的公共产品，是最普惠的民生福祉。”","src":"单选·94","options":{"A":"生活环境","B":"社会福利","C":"土地","D":"良好的生态环境"},"answer":"D"},{"type":"single","stem":"（ ）把“增强绿水青山就是金山银山的意识”等写入党章。","src":"单选·95","options":{"A":"党的十八大","B":"党的十八届三中全会","C":"党的十九大","D":"党的二十大"},"answer":"C"},{"type":"single","stem":"习近平强军思想明确（ ）是人民军队建军之本、强军之魂。","src":"单选·96","options":{"A":"政治工作","B":"先进科技","C":"练兵备战","D":"党对人民军队的绝对领导"},"answer":"D"},{"type":"single","stem":"习近平指出：“绿色发展，就其要义来讲，是要解决好（ ）问题。”","src":"单选·97","options":{"A":"生态环境保护","B":"人与自然和谐共生","C":"生物多样性","D":"美丽中国建设"},"answer":"B"},{"type":"single","stem":"科学划定自然保护地保护范围及功能分区，构建以（ ）为主体、自然保护区为基础、各类自然公园为补充的自然保护地体系。","src":"单选·98","options":{"A":"原始森林","B":"名山大川","C":"国家公园","D":"生态环境"},"answer":"C"},{"type":"single","stem":"制度的生命力在于执行，关键在（ ），靠的是严管。","src":"单选·99","options":{"A":"监督","B":"保障","C":"真抓","D":"执行"},"answer":"C"},{"type":"single","stem":"要站在对人类文明负责的高度，秉持共商共建共享的全球治理观，携手应对气候变化、海洋污染、生物保护等全球性环境问题，实现联合国（ ）可持续发展目标，扎实推动全球生态文明之路行稳致远。","src":"单选·100","options":{"A":"2025年","B":"2030年","C":"2045年","D":"2050年"},"answer":"B"},{"type":"single","stem":"应对生态环境挑战，必须摒弃“单边主义”“极端利己主义”“甩锅推责”，打造（ ）的全球生态治理体系。","src":"单选·101","options":{"A":"命运与共","B":"携手合作","C":"多元共治","D":"美丽世界"},"answer":"C"},{"type":"single","stem":"（ ）问题是全球生态环境治理领域的突出问题，是全人类共同面临的重大挑战。","src":"单选·102","options":{"A":"人类生存","B":"粮食安全","C":"气候变化","D":"生态破坏"},"answer":"C"},{"type":"single","stem":"中国提前完成2020年应对气候变化和设立自然保护区相关目标，力争2030年前实现碳达峰，努力争取（ ）前实现碳中和。","src":"单选·103","options":{"A":"2035年","B":"2045年","C":"2050年","D":"2060年"},"answer":"D"},{"type":"single","stem":"中国成功承办联合国《生物多样性公约》第（ ）次缔约方大会，推动国际社会达成“昆明——蒙特利尔全球生物多样性框架”等一揽子具有里程碑意义的成果，为全球生物多样性治理确定了目标、明确了途径。","src":"单选·104","options":{"A":"十五","B":"十七","C":"十八","D":"二十"},"answer":"A"},{"type":"single","stem":"习近平指出：“实现中华民族伟大复兴的中国梦，保证人民安居乐业，（ ）是头等大事。”","src":"单选·105","options":{"A":"国家安全","B":"保护环境","C":"经济发展","D":"社会和谐"},"answer":"A"},{"type":"single","stem":"（ ），习近平在中央国家安全委员会第一次会议上首次提出总体国家安全观，强调必须坚持总体国家安全观，走出一条中国特色国家安全道路。","src":"单选·106","options":{"A":"2013年5月15日","B":"2014年4月15日","C":"2017年4月15日","D":"2018年5月15日"},"answer":"B"},{"type":"single","stem":"总体国家安全观以（ ）为宗旨。","src":"单选·107","options":{"A":"政治安全","B":"人民安全","C":"社会安全","D":"经济安全"},"answer":"B"},{"type":"single","stem":"总体国家安全观的关键是（ ）。","src":"单选·108","options":{"A":"“国家”","B":"“安全”","C":"“总体”","D":"意识形态"},"answer":"C"},{"type":"single","stem":"国家安全法律制度体系加快形成，以（ ）为引领，制定出台国家情报法、反恐怖主义法、境外非政府组织境内活动管理法、反间谍法、网络安全法、核安全法、数据安全法等一系列国家安全法律法规。","src":"单选·109","options":{"A":"宪法","B":"反分裂国家法","C":"国际安全法","D":"国家安全法"},"answer":"D"},{"type":"single","stem":"要坚定不移走中国特色国家安全道路，统筹发展和安全，把维护（ ）放在首要位置，守好重点领域国家安全的主阵地、主战场，加快构建统筹各领域安全的新安全格局。","src":"单选·110","options":{"A":"人民安全","B":"政治安全","C":"经济安全","D":"国土安全"},"answer":"B"},{"type":"single","stem":"我国倡导的全球治理观是（ ）。","src":"单选·111","options":{"A":"共商共建共享","B":"相互尊重、平等协商","C":"开放包容、互利共赢","D":"真正的多边主义"},"answer":"A"},{"type":"single","stem":"（ ）是国家安全的根本。","src":"单选·112","options":{"A":"人民安全","B":"政治安全","C":"经济安全","D":"军事安全"},"answer":"B"},{"type":"single","stem":"维护政权安全，就是要毫不动摇坚持和巩固（ ）和长期执政地位。","src":"单选·113","options":{"A":"人民当家作主","B":"社会和谐","C":"党的领导","D":"国家地位"},"answer":"C"},{"type":"single","stem":"维护意识形态安全，就是要毫不动摇坚持和巩固（ ）在意识形态领域的指导地位。","src":"单选·114","options":{"A":"中国特色社会主义","B":"习近平新时代中国特色社会主义思想","C":"马克思主义","D":"科学社会主义"},"answer":"C"},{"type":"single","stem":"习近平指出：“（ ）是老百姓解决温饱后的第一需求，是极重要的民生，也是最基本的发展环境。”","src":"单选·115","options":{"A":"就业","B":"平安","C":"生态","D":"教育"},"answer":"B"},{"type":"single","stem":"（ ），是全面建设社会主义现代化国家的重要内容和重要保障。","src":"单选·116","options":{"A":"构建和谐社会","B":"全面依法治国","C":"人与自然和谐共生","D":"建设平安中国"},"answer":"D"},{"type":"single","stem":"（ ），是检验更高水平的平安中国建设成效的重要标志。","src":"单选·117","options":{"A":"人民生活水平提升","B":"社会治理能力现代化","C":"社会更加安全稳定有序","D":"共同富裕"},"answer":"C"},{"type":"single","stem":"聚焦保障人民安宁，坚持以（ ）为导向，更快破大案、更多破小案、更准办好案、更好控发案，切实保护人民群众人身权、财产权、人格权。","src":"单选·118","options":{"A":"社会稳定","B":"安居乐业","C":"群众期盼","D":"安全保障"},"answer":"C"},{"type":"single","stem":"发展环境越是严峻复杂，越要坚定不移（ ），健全各方面制度，完善治理体系，促进制度建设和治理效能更好转化融合。","src":"单选·119","options":{"A":"深化改革","B":"防范化解重大风险","C":"构筑安全屏障","D":"提高社会治理能力"},"answer":"A"},{"type":"single","stem":"当今世界，（ ）仍然是时代主题，但并不太平。","src":"单选·120","options":{"A":"战争与革命","B":"和平与发展","C":"合作与发展","D":"合作与共赢"},"answer":"B"},{"type":"single","stem":"（ ）是执行党的政治任务的武装集团，党和人民所需就是军队使命任务所系。","src":"单选·121","options":{"A":"警察部队","B":"人民军队","C":"预备役","D":"火箭军"},"answer":"B"},{"type":"single","stem":"（ ）是灵魂，决定军队建设的政治方向。","src":"单选·122","options":{"A":"听党指挥","B":"能打胜仗","C":"作风优良","D":"纪律严明"},"answer":"A"},{"type":"single","stem":"坚持（ ）是人民军队永远不变的军魂。","src":"单选·123","options":{"A":"全心全意为人民服务","B":"强军目标","C":"人民至上","D":"党对人民军队的绝对领导"},"answer":"D"},{"type":"single","stem":"（ ）是核心，反映军队的根本职能和军队建设的根本指向。","src":"单选·124","options":{"A":"听党指挥","B":"能打胜仗","C":"作风优良","D":"纪律严明"},"answer":"B"},{"type":"single","stem":"（ ）是保证，关系军队的性质、宗旨、本色。","src":"单选·125","options":{"A":"听党指挥","B":"能打胜仗","C":"作风优良","D":"纪律严明"},"answer":"C"},{"type":"single","stem":"党的十九大提出，到（ ）把人民军队全面建成世界一流军队。","src":"单选·126","options":{"A":"2025年","B":"2035年","C":"2045年","D":"本世纪中叶"},"answer":"D"},{"type":"single","stem":"（ ）进一步充实了国防和军队现代化的目标任务和发展步骤，明确提出确保2027年实现建军一百年奋斗目标。","src":"单选·127","options":{"A":"党的十八届三中全会","B":"党的十九大","C":"党的十九届五中全会","D":"党的二十大"},"answer":"C"},{"type":"single","stem":"坚持（ ），是马克思主义建党建军的一条基本原则。","src":"单选·128","options":{"A":"人民至上","B":"全心全意为人民服务","C":"党对人民军队的绝对领导","D":"作风优良"},"answer":"C"},{"type":"single","stem":"（ ）是坚持党对人民军队绝对领导的根本制度和根本实现形式，在党领导军队的一整套制度体系中处于最高层次、居于统领地位。","src":"单选·129","options":{"A":"党委（支部）统一的集体领导","B":"军委主席负责制","C":"政治委员制","D":"政治机关制"},"answer":"B"},{"type":"single","stem":"（ ）是人民军队的立军之本。","src":"单选·130","options":{"A":"政治建军","B":"改革强军","C":"科技强军","D":"依法治军"},"answer":"A"},{"type":"single","stem":"（ ）是提高实战能力的重要途径和抓手，是最直接的军事斗争准备。","src":"单选·131","options":{"A":"听党指挥","B":"纪律严明","C":"军事训练","D":"科学练兵"},"answer":"C"},{"type":"single","stem":"（ ）是实现富国和强军相统一的重要政治保障。","src":"单选·132","options":{"A":"军民情深","B":"人民幸福","C":"军政军民团结","D":"民族团结"},"answer":"C"},{"type":"single","stem":"坚持从严治军铁律，坚持抓住领导干部这个（ ）。","src":"单选·133","options":{"A":"“关键少数”","B":"“总钥匙”","C":"“总开关”","D":"“牛鼻子”"},"answer":"A"},{"type":"single","stem":"（ ）是香港、澳门回归后保持长期繁荣稳定的最佳制度安排。","src":"单选·134","options":{"A":"“和平统一”","B":"“一国两制”","C":"高度自治","D":"资本主义制度"},"answer":"B"},{"type":"single","stem":"（ ）是中国共产党领导人民实现祖国和平统一的伟大构想。","src":"单选·135","options":{"A":"社会主义制度","B":"“一国两制”","C":"中国特色社会主义","D":"中华民族伟大复兴"},"answer":"B"},{"type":"single","stem":"“一国两制”伟大构想，最早是针对（ ）提出来的。","src":"单选·136","options":{"A":"台湾问题","B":"香港问题","C":"澳门问题","D":"钓鱼岛问题"},"answer":"A"},{"type":"single","stem":"“一国两制”包含了中华文化中的（ ）理念，体现了尊重差异、求同存异的思维方式，是中华民族为世界和平与发展作出的新贡献。","src":"单选·137","options":{"A":"大一统","B":"兼容并蓄","C":"和合","D":"美美与共"},"answer":"C"},{"type":"single","stem":"（ ），中国政府恢复对香港行使主权，香港回到了祖国的怀抱。","src":"单选·138","options":{"A":"1995年7月1日","B":"1995年9月1日","C":"1996年7月1日","D":"1997年7月1日"},"answer":"D"},{"type":"single","stem":"1987年4月13日，中葡两国政府关于澳门问题的联合声明在（ ）正式签署。","src":"单选·139","options":{"A":"北京","B":"香港","C":"里斯本","D":"澳门"},"answer":"A"},{"type":"single","stem":"（ ），澳门回到了祖国的怀抱。","src":"单选·140","options":{"A":"1997年12月20日","B":"1999年12月20日","C":"2000年12月1日","D":"2000年12月20日"},"answer":"B"},{"type":"single","stem":"高度自治不是完全自治，也不是分权，而是（ ）授予的地方事务管理权。","src":"单选·141","options":{"A":"自治区","B":"政府","C":"立法委员会","D":"中央"},"answer":"D"},{"type":"single","stem":"政权必须掌握在（ ）手中，这是世界通行的政治法则。","src":"单选·142","options":{"A":"普通民众","B":"人民代表","C":"公务人员","D":"爱国者"},"answer":"D"},{"type":"single","stem":"（ ）是国家根本大法，是特别行政区制度的法律渊源。","src":"单选·143","options":{"A":"宪法","B":"选举法","C":"立法法","D":"基本法"},"answer":"A"},{"type":"single","stem":"全面依法治国在港澳工作方面，集中体现为坚持（ ）。","src":"单选·144","options":{"A":"人民至上","B":"宪法","C":"依法治港治澳","D":"爱国者治港"},"answer":"C"},{"type":"single","stem":"香港是我国（ ），选择不正确的选项。","src":"单选·145","options":{"A":"内地最大的外资来源地","B":"对外投资最大目的地","C":"对外贸易最大转口地","D":"双向开放的平台"},"answer":"D"},{"type":"single","stem":"（ ）方针是实现两岸统一的最佳方式。","src":"单选·146","options":{"A":"反对干涉内政","B":"“三通”","C":"绝不放弃使用武力","D":"“和平统一、一国两制”"},"answer":"D"},{"type":"single","stem":"（ ）是党永葆生机活力、走好新的赶考之路的必由之路，是新时代党的建设的鲜明主题。","src":"单选·147","options":{"A":"全面从严治党","B":"自我革命","C":"为人民服务","D":"不忘初心，牢记使命"},"answer":"A"},{"type":"single","stem":"习近平在（ ）报告中进一步强调“打铁必须自身硬”，充分表明我们党坚持刀刃向内的非凡勇气和高度清醒。","src":"单选·148","options":{"A":"党的十八届三中全会","B":"党的十九大","C":"党的十九届六中全会","D":"党的二十大"},"answer":"B"},{"type":"single","stem":"（ ）是新形势下推进伟大事业、进行伟大斗争、实现伟大梦想的必然要求。","src":"单选·149","options":{"A":"加强经济社会发展","B":"加强主题教育","C":"加强党内监督","D":"加强党的自身建设"},"answer":"D"},{"type":"single","stem":"习近平指出：“我们党作为世界（ ）大党，没有什么外力能够打倒我们，能够打倒我们的只有我们自己。”","src":"单选·150","options":{"A":"第一","B":"第二","C":"第三","D":"第四"},"answer":"A"},{"type":"single","stem":"（ ）是中国特色社会主义制度的最大优势，是党和国家各项事业发展的根本政治保证。","src":"单选·151","options":{"A":"人民当家作主","B":"全面依法治国","C":"党的领导","D":"坚持走和平发展道路"},"answer":"C"},{"type":"single","stem":"党中央从制定和落实中央八项规定开局破题，牢牢抓住（ ）。","src":"单选·152","options":{"A":"“关键少数”","B":"“绝大多数”","C":"领导干部","D":"知识分子"},"answer":"A"},{"type":"single","stem":"（ ）是党的根本性建设。","src":"单选·153","options":{"A":"党的思想建设","B":"党的制度建设","C":"党的政治建设","D":"党的作风建设"},"answer":"C"},{"type":"single","stem":"习近平指出：“‘欲事立，须是心立。’（ ），是党内政治生活的首要任务，是保证全党步调一致的前提。”","src":"单选·154","options":{"A":"加强党性教育和思想武装","B":"加强党性教育和理论武装","C":"加强法治教育和思想武装","D":"加强思想教育和理论武装"},"answer":"D"},{"type":"single","stem":"（ ）就是党的形象，关系人心向背，关系党的生死存亡。","src":"单选·155","options":{"A":"廉政教育","B":"党的作风","C":"党的思想建设","D":"党的组织建设"},"answer":"B"},{"type":"single","stem":"（ ）是永葆党的肌体健康的生命之源，在党和国家各种监督形式中是最根本的、第一位的。","src":"单选·156","options":{"A":"党的纪律建设","B":"党内监督","C":"群众路线","D":"全面从严治党"},"answer":"B"},{"type":"single","stem":"必须坚持以（ ）态度反腐惩恶不动摇，更加有力遏制增量，更加有效清除存量。","src":"单选·157","options":{"A":"压倒性","B":"零容忍","C":"依法严惩","D":"廉政教育"},"answer":"B"},{"type":"single","stem":"（ ）是跳出历史周期率的第二个答案。","src":"单选·158","options":{"A":"全面从严治党","B":"让人民来监督政府","C":"党的自我革命","D":"反腐败"},"answer":"C"},{"type":"single","stem":"（ ），是中国共产党区别于其他政党的显著标志，也是我们党最大的优势、最鲜明的品格。","src":"单选·159","options":{"A":"党的领导","B":"走中国特色社会主义道路","C":"人民民主专政","D":"勇于自我革命"},"answer":"D"},{"type":"single","stem":"构建人类命运共同体，要携手世界各国人民共同建设（ ）的世界。","src":"单选·160","options":{"A":"持久和平、普遍安全","B":"共同繁荣、开放包容","C":"清洁美丽","D":"以上都是"},"answer":"D"},{"type":"single","stem":"2015年9月习近平在出席第七十届联合国大会一般性辩论时明确指出：“和平、发展、公平、正义、民主、自由，是（ ），也是联合国的崇高目标。”","src":"单选·161","options":{"A":"全人类的共同价值","B":"资本主义的共同价值","C":"社会主义的共同价值","D":"科学共产主义的共同价值"},"answer":"A"},{"type":"single","stem":"提出构建人类命运共同体重大理念，提出共建“一带一路”倡议，提出全球发展倡议、全球安全倡议、全球文明倡议，深刻回答（ ）的时代课题。","src":"单选·162","options":{"A":"“共建人类家园”","B":"“什么是人类命运共同体”","C":"“人类向何处去”","D":"“世界怎么了、我们怎么办”"},"answer":"D"},{"type":"single","stem":"截至2026年，中国已经同（ ）多个国家建立了外交关系。","src":"单选·163","options":{"A":"150","B":"170","C":"180","D":"200"},"answer":"C"},{"type":"single","stem":"（ ），是我们党根据时代发展潮流和我国根本利益作出的战略抉择，是新时代中国外交的基本原则。","src":"单选·164","options":{"A":"坚持以人民为中心","B":"坚持合作共赢","C":"构建人类命运共同体","D":"坚持走和平发展道路"},"answer":"D"},{"type":"single","stem":"中国始终倡导和坚持（ ），一贯坚持独立自主的和平外交政策，从来都是维护世界和平、促进共同发展的坚定力量。","src":"单选·165","options":{"A":"和平共处五项原则","B":"合作共赢","C":"美美与共","D":"和平发展"},"answer":"A"},{"type":"single","stem":"（ ）是我国安身立命之所、发展繁荣之基。","src":"单选·166","options":{"A":"发展中国家","B":"周边","C":"金砖国家","D":"亚洲"},"answer":"B"},{"type":"single","stem":"（ ）是中国共产党的一个创举，也是中国外交的力量源泉。","src":"单选·167","options":{"A":"和平外交","B":"经济外交","C":"大国外交","D":"人民外交"},"answer":"D"},{"type":"single","stem":"（ ），是当代中国共产党人回答和解决关乎人类前途命运的时代之问的中国方案，是应对人类共同挑战、建设更加繁荣美好世界的人间正道，也是新时代对外工作的总目标。","src":"单选·168","options":{"A":"一带一路","B":"推动构建人类命运共同体","C":"美丽世界","D":"合作共赢"},"answer":"B"},{"type":"single","stem":"（ ），习近平在第七十六届联合国大会上提出全球发展倡议。","src":"单选·169","options":{"A":"2019年8月","B":"2020年7月","C":"2021年9月","D":"2022年6月"},"answer":"C"},{"type":"single","stem":"2022年4月，习近平在（ ）上提出全球安全倡议。","src":"单选·170","options":{"A":"博鳌亚洲论坛年会","B":"世界经济论坛年会","C":"金砖国家领导人峰会","D":"“二十国”集团峰会"},"answer":"A"},{"type":"single","stem":"（ ），习近平在中国共产党与世界政党高层对话会上提出全球文明倡议。","src":"单选·171","options":{"A":"2021年5月","B":"2021年4月","C":"2023年3月","D":"2023年2月"},"answer":"C"},{"type":"single","stem":"要坚定维护以（ ）为核心的国际体系、以国际法为基础的国际秩序，维护和巩固第二次世界大战胜利成果，积极维护开放型世界经济体制，加强国际社会应对全球性挑战的能力。","src":"单选·172","options":{"A":"本国","B":"联合国","C":"西方发达国家","D":"发展中国家"},"answer":"B"},{"type":"single","stem":"共建（ ）是对中国与世界实现开放共赢路径的顶层设计，是推动构建人类命运共同体的实践平台。","src":"单选·173","options":{"A":"“金砖国家”","B":"“新兴国家经济体”","C":"“联合国发展战略”","D":"“一带一路”"},"answer":"D"},{"type":"single","stem":"( )通过了关于《中国共产党章程（修正案）》的决议，把习近平新时代中国特色社会主义思想写入党章。","src":"单选·174","options":{"A":"党的十七大","B":"党的十八大","C":"党的十九大","D":"党的二十大"},"answer":"C"},{"type":"single","stem":"（ ）是改革开放以来我们党全部理论和实践的鲜明主题。","src":"单选·175","options":{"A":"贯彻新发展理念","B":"坚持和发展中国特色社会主义","C":"改革开放","D":"以经济建设为中心"},"answer":"B"},{"type":"single","stem":"习近平新时代中国特色社会主义思想创立的时代背景不包括（ ）","src":"单选·176","options":{"A":"世界百年未有之大变局加速演进","B":"中华民族伟大复兴进入关键时期","C":"工业革命完成阶段","D":"中国共产党自我革命开辟新境界"},"answer":"C"},{"type":"single","stem":"习近平新时代中国特色社会主义思想是马克思主义基本原理同“两个结合”的成果，“两个结合”指的是（ ）","src":"单选·177","options":{"A":"中国革命实际与改革开放实践结合","B":"中国具体实际与中华优秀传统文化结合","C":"国际经验与国内发展需求结合","D":"理论创新与实践探索结合"},"answer":"B"},{"type":"single","stem":"“两个确立”指的是确立习近平同志党中央的核心地位和确立（ ）。","src":"单选·178","options":{"A":"邓小平理论指导地位","B":"“三个代表”重要思想指导地位","C":"科学发展观指导地位","D":"习近平新时代中国特色社会主义思想指导地位"},"answer":"D"},{"type":"single","stem":"（ ）是当代中国发展进步的根本制度保障，具有明显制度优势。","src":"单选·179","options":{"A":"中国特色社会主义制度","B":"中国特色社会主义经济制度","C":"中国特色社会主义理论体系","D":"中国特色社会主义道路"},"answer":"A"},{"type":"single","stem":"科学社会主义基本原则第一次全面阐述是在（ ）。","src":"单选·180","options":{"A":"《资本论》","B":"《共产党宣言》","C":"《哥达纲领批判》","D":"《反杜林论》"},"answer":"B"},{"type":"single","stem":"“四个全面”战略布局中，战略目标是（ ），在“四个全面”中居于引领地位。","src":"单选·181","options":{"A":"全面深化改革","B":"全面依法治国","C":"全面建设社会主义现代化国家","D":"全面从严治党"},"answer":"C"},{"type":"single","stem":"中国特色社会主义坚持的根本政治制度是（ ）。","src":"单选·182","options":{"A":"中国共产党领导的多党合作和政治协商制度","B":"民族区域自治制度","C":"人民代表大会制度","D":"基层群众自治制度"},"answer":"C"},{"type":"single","stem":"中国特色社会主义制度的最大优势是（ ）。","src":"单选·183","options":{"A":"人民当家作主","B":"中国共产党的领导","C":"社会主义市场经济","D":"民主集中制"},"answer":"B"},{"type":"single","stem":"中国梦归根到底是（ ），必须紧紧依靠人民来实现，必须不断为人民造福。","src":"单选·184","options":{"A":"国家的梦","B":"人民的梦","C":"民族的梦","D":"世界的梦"},"answer":"B"},{"type":"single","stem":"中华民族伟大复兴的中国梦是（ ）相统一的梦。","src":"单选·185","options":{"A":"国家情怀、民族情怀、人民情怀","B":"国家情怀、民族情怀、社会情怀","C":"民族情怀、世界情怀、人民情怀","D":"国家情怀、家庭情怀、人民情怀"},"answer":"A"},{"type":"single","stem":"实现中国梦必须走中国道路，这就是（ ）。","src":"单选·186","options":{"A":"中华民族大团结之路","B":"社会发展之路","C":"人民民主专政之路","D":"中国特色社会主义道路"},"answer":"D"},{"type":"single","stem":"推进中国式现代化，必须把国家和民族发展放在（ ）的基点上。","src":"单选·187","options":{"A":"外部力量","B":"自己力量","C":"国际合作","D":"技术引进"},"answer":"B"},{"type":"single","stem":"全面建成社会主义现代化强国的战略安排，把基本实现社会主义现代化的时间提前了（ ）年。","src":"单选·188","options":{"A":"25年","B":"15年","C":"35年","D":"10年"},"answer":"B"},{"type":"single","stem":"“中国梦”首次提出的时间是（ ）。","src":"单选·189","options":{"A":"2012年11月","B":"2013年3月","C":"2017年10月","D":"2021年7月"},"answer":"A"},{"type":"single","stem":"实现中华民族伟大复兴的中国梦，本质不包括（ ）。","src":"单选·190","options":{"A":"国家富强","B":"民族振兴","C":"人民幸福","D":"科技领先"},"answer":"D"},{"type":"single","stem":"全面建成小康社会是在（ ）庄严宣告完成的。","src":"单选·191","options":{"A":"中国共产党成立95周年大会","B":"中国共产党成立100周年大会","C":"党的十九大","D":"党的二十大"},"answer":"B"},{"type":"single","stem":"中国式现代化区别于西方现代化的显著标志是（ ）。","src":"单选·192","options":{"A":"人口规模巨大的现代化","B":"全体人民共同富裕的现代化","C":"物质文明和精神文明相协调的现代化","D":"人与自然和谐共生的现代化"},"answer":"B"},{"type":"single","stem":"中国式现代化坚持绿色发展，体现了（ ）的现代化特色。","src":"单选·193","options":{"A":"人口规模巨大","B":"全体人民共同富裕","C":"物质文明和精神文明相协调","D":"人与自然和谐共生"},"answer":"D"},{"type":"single","stem":"习近平指出：“一定要认清，中国最大的国情就是（ ）。什么是中国特色？这就是中国特色。”","src":"单选·194","options":{"A":"人口14亿","B":"中国共产党的领导","C":"人均GDP世界第二","D":"吃饭是个山大的问题"},"answer":"B"},{"type":"single","stem":"（ ）党的领导的最高原则，是党保持团结统一和强大战斗力的关键所在。","src":"单选·195","options":{"A":"民主集中制","B":"党中央集中统一领导","C":"群众路线","D":"实事求是"},"answer":"B"},{"type":"single","stem":"党的领导制度体系中体现价值追求的是（ ）。","src":"单选·196","options":{"A":"健全党的全面领导制度","B":"健全为人民执政、靠人民执政各项制度","C":"健全提高党的执政能力和领导水平制度","D":"完善全面从严治党制度"},"answer":"B"},{"type":"single","stem":"中国共产党的领导地位是如何形成的？（ ）","src":"单选·197","options":{"A":"法律规定","B":"历史奋斗中形成","C":"国际认可","D":"选举产生"},"answer":"B"},{"type":"single","stem":"党的领导制度在我国国家政治制度体系中居于什么地位？（ ）","src":"单选·198","options":{"A":"重要地位","B":"一般地位","C":"统领地位","D":"辅助地位"},"answer":"C"},{"type":"single","stem":"党的十八大以来，建立健全面深化改革、依法治国等领域的什么机构，完善党中央对国家重大工作的领导体制？（ ）","src":"单选·199","options":{"A":"执行机构","B":"监督机构","C":"决策议事协调机构","D":"咨询机构"},"answer":"C"},{"type":"single","stem":"中国共产党作为最高政治领导力量是由我国（ ）决定的。","src":"单选·200","options":{"A":"经济制度","B":"文化传统","C":"国家性质和政治制度体系","D":"人口规模"},"answer":"C"},{"type":"single","stem":"“大鹏之动，非一羽之轻也；骐骥之速，非一足之力也”。中国特色社会主义在中国共产党的领导下取得了一个又一个胜利，依靠的主要力量是（ ）。","src":"单选·201","options":{"A":"各大社会团体","B":"人民","C":"市场经济主体","D":"完善的国家治理体系"},"answer":"B"},{"type":"single","stem":"共同富裕是社会主义的本质要求，是中国式现代化的重要特征。我们说的共同富裕是全体人民共同富裕，是人民群众物质生活和精神生活都富裕，不是少数人的富裕，也不是整齐划一的平均主义。促进共同富裕，要坚持基本经济制度、鼓励勤劳创新致富，要（ ），要尽力而为、量力而行。","src":"单选·202","options":{"A":"坚持齐抓并进","B":"坚持循序渐进","C":"坚持快速原则","D":"坚持效益优先原则"},"answer":"B"},{"type":"single","stem":"党与人民风雨同舟、生死与共，始终保持血肉联系，是党战胜一切困难和风险的根本保证。中国共产党的根本政治立场是（ ），这是马克思主义政党区别于其他政党的显著标志。","src":"单选·203","options":{"A":"资本立场","B":"经济立场","C":"人民立场","D":"人类命运共同体立场"},"answer":"C"},{"type":"single","stem":"（ ）是党执政的最大底气，也是党执政最深厚的根基。","src":"单选·204","options":{"A":"实现共产主义理想","B":"物质基础雄厚","C":"有丰富经验","D":"人民"},"answer":"D"},{"type":"single","stem":"党的工作的最高裁决者和最终评判者是（ ）。","src":"单选·205","options":{"A":"上级领导","B":"专家学者","C":"人民","D":"社会舆论"},"answer":"C"},{"type":"single","stem":"（ ）是贯彻群众路线的有效途径。","src":"单选·206","options":{"A":"加强经济建设","B":"调查研究","C":"做好决策部署","D":"做好文化传承"},"answer":"B"},{"type":"single","stem":"党执政后的最大危险是（ ）。","src":"单选·207","options":{"A":"消极腐败","B":"改革出问题","C":"没有坚持公有制的主体地位","D":"脱离群众"},"answer":"D"},{"type":"single","stem":"我们党的最大政治优势是（ ）。","src":"单选·208","options":{"A":"党领导一切","B":"走中国特色社会主义道路","C":"人多力量大","D":"密切联系群众"},"answer":"D"},{"type":"single","stem":"（ ）是新时代全面深化改革开放的思想前提。","src":"单选·209","options":{"A":"实事求是","B":"解放思想","C":"开拓创新","D":"贯彻新发展理念"},"answer":"B"},{"type":"single","stem":"党的十九大提出，到（ ）“各方面制度更加完善，国家治理体系和治理能力现代化基本实现”。","src":"单选·210","options":{"A":"2035年","B":"2030年","C":"2025年","D":"2020年"},"answer":"A"},{"type":"single","stem":"社会主义改革开放的出发点和落脚点是（ ）。","src":"单选·211","options":{"A":"实现国家富强","B":"促进社会公平正义","C":"加快经济迅速发展","D":"实现和维护人民利益，让老百姓过上好日子"},"answer":"D"},{"type":"single","stem":"全面深化改革是一场深刻的制度变革，制度的“立”和“破”都必须（ ）。","src":"单选·212","options":{"A":"于情有据","B":"于理有据","C":"于法有据","D":"于人有据"},"answer":"C"},{"type":"single","stem":"在社会主义条件下，我们党找到了解放和发展生产的重要法宝，这就是（ ）。","src":"单选·213","options":{"A":"改革开放","B":"依法治国","C":"思想解放","D":"科技创新"},"answer":"A"},{"type":"single","stem":"新发展阶段是社会主义初级阶段中的一个阶段，社会主义初级阶段是人类迈向共产主义的必经阶段，它是（ ）。","src":"单选·214","options":{"A":"一个静态、一成不变、停滞不前的阶段","B":"一个自发、被动、不用费多大气力自然而然就可以跨过的阶段","C":"一个动态、积极有为、始终洋溢着蓬勃生机活力的过程","D":"一个具有固定时限的阶段"},"answer":"C"},{"type":"single","stem":"新发展阶段，我国经济发展的质量、效率、动力将发生重大变化，要以深化（ ）为主线，加快经济结构优化升级、提升科技创新能力、深化改革开放、加快绿色发展、参与全球经济治理体系变革。","src":"单选·215","options":{"A":"供给侧结构性改革","B":"产业结构升级","C":"建设社会主义市场经济体制","D":"建设现代化经济体系"},"answer":"A"},{"type":"single","stem":"我们乘势而上开启全面建设社会主义现代化国家新征程、向第二个百年奋斗目标进军，这标志着我国进入了一个（ ）。","src":"单选·216","options":{"A":"新发展时期","B":"新发展方位","C":"新发展阶段","D":"新发展格局"},"answer":"C"},{"type":"single","stem":"发展行动的先导是（ ）。","src":"单选·217","options":{"A":"发展理念","B":"发展格局","C":"发展方向","D":"发展策略"},"answer":"A"},{"type":"single","stem":"（ ）是根据我国发展阶段、环境、条件变化提出来的，是重塑我国国际合作和竞争新优势的战略抉择。","src":"单选·218","options":{"A":"新发展理念","B":"新发展格局","C":"新发展阶段","D":"新发展时期"},"answer":"B"},{"type":"single","stem":"全面建设社会主义现代化国家的基础性、战略性支撑是（ ）。","src":"单选·219","options":{"A":"教育、科技、军事","B":"教育、科技、人才","C":"教育、农业、人才","D":"工业、科技、人才"},"answer":"B"},{"type":"single","stem":"建设教育强国的战略先导作用体现在（ ）。","src":"单选·220","options":{"A":"是全面建成社会主义现代化强国的战略先导","B":"是实现高水平科技自立自强的重要支撑","C":"是促进全体人民共同富裕的有效途径","D":"以上都是"},"answer":"D"},{"type":"single","stem":"（ ）是我们攀登世界科技高峰的必由之路。","src":"单选·221","options":{"A":"自主创新","B":"脱贫攻坚","C":"守正创新","D":"信息技术"},"answer":"A"},{"type":"single","stem":"（ ）是科技创新的源头。我国面临的很多“卡脖子”技术问题，根子是基础理论研究跟不上。","src":"单选·222","options":{"A":"应用实践研究","B":"国家实验室","C":"经济特区","D":"基础理论研究"},"answer":"D"},{"type":"single","stem":"全面建设社会主义现代化国家、全面推进中华民族伟大复兴，关键在党，关键在（ ）。","src":"单选·223","options":{"A":"党中央","B":"高质量发展","C":"全面从严治党","D":"维护党中央权威"},"answer":"C"},{"type":"single","stem":"（ ）是民族振兴、社会进步的基石。","src":"单选·224","options":{"A":"科技","B":"教育","C":"共同富裕","D":"人才"},"answer":"B"},{"type":"single","stem":"全面深化改革的总目标是（ ）。","src":"单选·225","options":{"A":"建设中国特色社会主义法治体系","B":"完善和发展中国特色社会主义制度、推进国家治理体系和治理能力现代化","C":"建立社会主义市场经济体制","D":"实现全体人民共同富裕"},"answer":"B"},{"type":"single","stem":"( )是人民当家作主和依法治国的根本保证。","src":"单选·226","options":{"A":"人民民主","B":"党的领导","C":"宪法","D":"全过程民主"},"answer":"B"},{"type":"single","stem":"（ ）是党克敌制胜、执政兴国的重要法宝，是团结海内外全体中华儿女实现中华民族伟大复兴的重要法宝。","src":"单选·227","options":{"A":"协商民主","B":"统一战线","C":"全过程人民民主","D":"实现中华民族伟大复兴"},"answer":"B"},{"type":"single","stem":"人民民主是社会主义的生命，全过程人民民主是社会主义民主政治的（ ）。","src":"单选·228","options":{"A":"重要特征","B":"本质属性","C":"显著优势","D":"关键要素"},"answer":"B"},{"type":"single","stem":"（ ）是指民主的制度安排，实质民主是指民主始终追求的价值目标，二者有机结合。","src":"单选·229","options":{"A":"程序民主","B":"协商民主","C":"人民民主","D":"全过程人民民主"},"answer":"A"},{"type":"single","stem":"评判一种民主形式好不好，（ ）最有说服力，人民最有发言权。","src":"单选·230","options":{"A":"实践","B":"理论","C":"数据","D":"专家"},"answer":"A"},{"type":"single","stem":"全过程人民民主是最广泛的民主，体现在（ ）。","src":"单选·231","options":{"A":"采取间接选举","B":"全体人民共同持续参与","C":"仅参与部分事务","D":"仅通过一种渠道参与"},"answer":"B"},{"type":"single","stem":"中国特色社会主义政治制度是由根本政治制度、基本政治制度和（ ）组成的制度体系。","src":"单选·232","options":{"A":"一般政治制度","B":"特殊政治制度","C":"重要政治制度","D":"普通政治制度"},"answer":"C"},{"type":"single","stem":"坚持和发展中国特色社会主义的本质要求和重要保障是（ ）。","src":"单选·233","options":{"A":"坚持经济快速发展","B":"推进国家治理体系现代化","C":"全面依法治国","D":"建设和谐社会"},"answer":"C"},{"type":"single","stem":"（ ）是中国特色社会主义法治体系的根本制度基础，是全面推进依法治国的根本制度保障。","src":"单选·234","options":{"A":"中国特色社会主义制度","B":"党的领导","C":"马克思主义指导","D":"以德治国"},"answer":"A"},{"type":"single","stem":"法治监督体系以（ ）为重点。","src":"单选·235","options":{"A":"保障公民权利","B":"规范和约束公权力运行","C":"提高司法公信力","D":"加强立法质量"},"answer":"B"},{"type":"single","stem":"（ ）既是全面从严治党的重要依据，也是全面依法治国的有力保障。","src":"单选·236","options":{"A":"党内法规","B":"党的纪律条例","C":"党章","D":"党的监督机制"},"answer":"A"},{"type":"single","stem":"维护社会公平正义的最后一道防线是（ ）。","src":"单选·237","options":{"A":"科学立法","B":"严格执法","C":"公正司法","D":"全民守法"},"answer":"C"},{"type":"single","stem":"发展文化事业，建立覆盖全社会的比较完备的公共文化服务体系，是我们建设社会主义文化强国的重要内容，发展文化事业，须坚持（ ）。","src":"单选·238","options":{"A":"政府主导","B":"市场主导","C":"社会主导","D":"民间主导"},"answer":"A"},{"type":"single","stem":"建设社会主义文化强国，坚持马克思主义在意识形态领域指导地位的根本制度，必须牢牢掌握党对( )的领导权。","src":"单选·239","options":{"A":"马克思主义的科学理论","B":"网络空间的治理和引导","C":"意识形态工作","D":"中国特色社会主义科学体系的构建"},"answer":"C"},{"type":"single","stem":"培育和践行社会主义核心价值观，要把( )融入社会生活各个方面。","src":"单选·240","options":{"A":"社会主义核心价值体系","B":"理想信念、价值理念、道德观念","C":"中华优秀传统文化","D":"社会主义核心价值观"},"answer":"D"},{"type":"single","stem":"( )是一个民族赖以维系的精神纽带，是一个国家共同的思想道德基础。","src":"单选·241","options":{"A":"道德观念","B":"核心价值观","C":"理想信念","D":"价值理念"},"answer":"B"},{"type":"single","stem":"推动中华优秀传统文化（ ），就是要按照时代的新进步新进展，对中华优秀传统文化的内涵加以补充、拓展、完善，增强其影响力和感召力。","src":"单选·242","options":{"A":"实质性转化","B":"创新性发展","C":"批判性继承","D":"全面性传承"},"answer":"B"},{"type":"single","stem":"我国国防和军队建设“新三步走” 战略安排不包括（ ）。","src":"单选·243","options":{"A":"到2027年，实现建军一百年奋斗目标","B":"到2035年，基本实现国防和军队现代化","C":"到本世纪中叶，把人民军队全面建成世界一流军队","D":"到2050年，全面实现军事作战无人化、智能化"},"answer":"D"},{"type":"single","stem":"一个国家的文化软实力，从根本上说，取决于其（ ）的生命力、凝聚力、感召力。","src":"单选·244","options":{"A":"传统文化","B":"核心价值观","C":"现代文化","D":"外来文化"},"answer":"B"},{"type":"single","stem":"建设社会主义文化强国，推动社会主义文化繁荣兴盛，关键在于（ ）。","src":"单选·245","options":{"A":"发展经济","B":"坚定中国特色社会主义文化自信","C":"引进外来文化","D":"增加文化投入"},"answer":"B"},{"type":"single","stem":"基层治理是国家治理的基石，统筹推进乡镇（街道）和城乡社区治理，是实现（ ）的基础工程。","src":"单选·246","options":{"A":"国家治理体系和治理能力现代化","B":"完善社会治理方式和治理能力","C":"中国特色社会主义","D":"中华民族伟大复兴"},"answer":"A"},{"type":"single","stem":"就业是最大的民生，提高就业质量和人民收入水平，要坚持就业优先战略和积极就业政策，实现（ ）就业。","src":"单选·247","options":{"A":"更高水平和更充分","B":"更高水平和更平衡","C":"更高质量和更充分","D":"更高质量和更平衡"},"answer":"C"},{"type":"single","stem":"全面建成小康社会的底线任务是（ ）。","src":"单选·248","options":{"A":"消除绝对贫困","B":"实现经济翻番","C":"完善社会保障","D":"提升教育水平"},"answer":"A"},{"type":"single","stem":"经过不懈努力，党找到了（ ）这一跳出治乱兴衰历史周期率的第二个答案，确保党永远不变质、不变色、不变味。","src":"单选·249","options":{"A":"新发展理念","B":"自我革命","C":"自我完善","D":"总体国家安全观"},"answer":"B"},{"type":"single","stem":"收入分配是民生之源，分配制度是促进（ ）的基础性制度","src":"单选·250","options":{"A":"经济增长","B":"共同富裕","C":"社会公平","D":"消费升级"},"answer":"B"},{"type":"single","stem":"从“社会管理”到“社会治理”意味着（ ）。","src":"单选·251","options":{"A":"一字之差，无实质变化","B":"社会建设理念、体制和方式的重大变革","C":"仅名称改变","D":"管理主体的变化"},"answer":"B"},{"type":"single","stem":"推进“双碳”工作是破解资源环境约束突出问题、实现可持续发展的迫切需要，是一场（ ）。","src":"单选·252","options":{"A":"经济领域变革","B":"社会领域变革","C":"广泛而深刻的经济社会系统性变革","D":"科技领域变革"},"answer":"C"},{"type":"single","stem":"生态是一个统一的自然系统，人的命脉在田，田的命脉在水，水的命脉在山，山的命脉在土，土的命脉在林和草。统筹山水林田湖草沙系统治理是（ ）的必然要求。","src":"单选·253","options":{"A":"坚持系统观念","B":"坚持协同发展","C":"坚持各个击破","D":"坚持社会效益"},"answer":"A"},{"type":"single","stem":"生态环境是人类生存最为基础的条件，保护生态环境的根本保障是（ ）。","src":"单选·254","options":{"A":"制度和法治","B":"道德教育","C":"宣传引导","D":"公众参与"},"answer":"A"},{"type":"single","stem":"（ ）是全面建设社会主义现代化国家的重要目标，也是满足人民日益增长的优美生态环境需要的必然要求。","src":"单选·255","options":{"A":"依法治国","B":"建设美丽中国","C":"共同富裕","D":"建设文化强国"},"answer":"B"},{"type":"single","stem":"总体国家安全观以（ ）为基础。","src":"单选·256","options":{"A":"国土安全","B":"经济安全","C":"国内安全","D":"国际安全"},"answer":"B"},{"type":"single","stem":"（ ）与人民群众切身利益关系最密切，是人民群众安全感的晴雨表，是社会安定的风向标。","src":"单选·257","options":{"A":"政治安全","B":"经济安全","C":"社会安全","D":"文化安全"},"answer":"C"},{"type":"single","stem":"面对波谲云诡的国际形势、复杂敏感的周边环境、艰巨繁重的改革发展稳定任务，我们要始终坚持（ ），增强忧患意识，提高防控能力。","src":"单选·258","options":{"A":"和平理念","B":"发展第一","C":"底线思维","D":"无为而治"},"answer":"C"},{"type":"single","stem":"国家安全是指国家政权、主权等处于没有危险和不受内外威胁的状态，以及（ ）的能力。","src":"单选·259","options":{"A":"保障持续安全状态","B":"促进经济发展","C":"维护社会稳定","D":"提升国际地位"},"answer":"A"},{"type":"single","stem":"全面建设社会主义现代化国家的首要任务是（ ）。","src":"单选·260","options":{"A":"高质量发展","B":"科技自立自强","C":"扩大内需","D":"共同富裕"},"answer":"A"},{"type":"single","stem":"《诗经》上说：“迨天之未阴雨，彻彼桑土，绸缪牖户。”强调的是（ ）。","src":"单选·261","options":{"A":"事后补救","B":"事中控制","C":"事前预防","D":"应急处理"},"answer":"C"},{"type":"single","stem":"90多年来，人民军队之所以能够始终保持强大的凝聚力向心力战斗力，经受住各种考验，不断从胜利走向胜利，最根本的就是靠（ ）。","src":"单选·262","options":{"A":"一不怕苦，二不怕死","B":"中国共产党的坚强领导","C":"改革开放的成功","D":"发展先进科学技术"},"answer":"B"},{"type":"single","stem":"（ ），决定军队建设的政治方向。","src":"单选·263","options":{"A":"军民融合是关键","B":"能打胜仗是核心","C":"听党指挥是灵魂","D":"作风优良是保证"},"answer":"C"},{"type":"single","stem":"新时代坚持和发展中国特色社会主义、实现中华民族伟大复兴的战略支撑是（ ）。","src":"单选·264","options":{"A":"巩固国防和强大人民军队","B":"快速发展的经济","C":"强大的科技创新","D":"文化的繁荣"},"answer":"A"},{"type":"single","stem":"全面准确理解和贯彻“一国两制”方针政策，必须准确把握“一国两制”的含义。“一国两制”是一个完整的概念，下列选项中“一国”与“两制”的关系表述不当的是（ ）。","src":"单选·265","options":{"A":"“一国”是实行“两制”的前提","B":"“两制”是实行“一国”的基础","C":"“两制”从属和派生于“一国”","D":"“两制”统一于“一国之内”"},"answer":"B"},{"type":"single","stem":"（ ）是两岸关系的政治基础。","src":"单选·266","options":{"A":"继续推进两岸“三通”","B":"促进两岸人文交流","C":"协商解决两岸同胞关心的问题","D":"一个中国原则"},"answer":"D"},{"type":"single","stem":"我国对香港恢复行使主权，是恢复行使包括管治权在内的完整主权，中央对香港特别行政区拥有全面管治权。在“一国两制”下，中央与香港特别行政区的权力关系是( ) 。","src":"单选·267","options":{"A":"分权关系","B":"授权与被授权的关系","C":"伙伴关系","D":"平等关系"},"answer":"B"},{"type":"single","stem":"中央政府对特别行政区拥有（ ），这是特别行政区高度自治权的源头，同时中央充分尊重和坚定维护特别行政区依法享有的高度自治权。","src":"单选·268","options":{"A":"部分管理权","B":"全面管治权","C":"全面干预权","D":"高度管理权"},"answer":"B"},{"type":"single","stem":"当今世界正经历百年未有之大变局，以下不属于其表现的是（ ）。","src":"单选·269","options":{"A":"世界多极化、经济全球化、社会信息化、文化多样化深入发展","B":"世界面临的不稳定性不确定性突出，全球性问题加剧","C":"全球各国经济发展均衡，无矛盾冲突","D":"国际力量对比深刻变化"},"answer":"C"},{"type":"single","stem":"（ ）是我国对外工作的出发点和落脚点，是中国外交的神圣使命。","src":"单选·270","options":{"A":"维护我国人民的利益","B":"维护世界人民的利益","C":"服务民族复兴","D":"维护国家主权、安全、发展利益"},"answer":"D"},{"type":"single","stem":"推进全球治理体系改革和建设，志在更好地反映国际格局的变化，推动国际关系合理化，最终要靠（ ）。","src":"单选·271","options":{"A":"少数大国决定","B":"世界各国人民的共同努力","C":"国际组织单方面推动","D":"军事力量威慑实现"},"answer":"B"},{"type":"single","stem":"中国特色大国外交建立在正确的（ ）基础之上。","src":"单选·272","options":{"A":"历史观、大局观、利益观","B":"历史观、大局观、角色观","C":"价值观、大局观、角色观","D":"历史观、发展观、角色观"},"answer":"B"},{"type":"single","stem":"中华文明源远流长，组成多样又彼此相得益彰、内在关联紧密，（ ）永远是中国核心利益的核心。","src":"单选·273","options":{"A":"国家统一","B":"经济发达","C":"科技进步","D":"活力有序"},"answer":"A"},{"type":"single","stem":"新时代党的建设总要求中，以（ ）为统领。","src":"单选·274","options":{"A":"加强党的长期执政能力建设","B":"先进性和纯洁性建设","C":"党的政治建设","D":"坚定理想信念宗旨"},"answer":"C"},{"type":"single","stem":"新时代党的组织路线中，建设高素质专业化干部队伍的政治要求是（ ）。","src":"单选·275","options":{"A":"忠诚干净担当","B":"信念坚定、为民服务","C":"勤政务实、敢于担当","D":"清正廉洁"},"answer":"A"},{"type":"single","stem":"新质生产力的核心特征是（ ）。","src":"单选·276","options":{"A":"高投入、高消耗、高排放","B":"高科技、高效能、高质量","C":"低技术、低效率、低成本","D":"传统技术、传统工艺、传统产业"},"answer":"B"},{"type":"single","stem":"我国“十五五”规划的时间范围是（ ）。","src":"单选·277","options":{"A":"2025-2029年","B":"2026-2030年","C":"2026-2031年","D":"2027-2031年"},"answer":"B"},{"type":"single","stem":"民生福祉目标中，“十五五”期间重点关注（ ）。","src":"单选·278","options":{"A":"共同富裕取得更为明显的实质性进展","B":"完全消除贫困","C":"实现全民医疗保险全覆盖","D":"教育公平全面实现"},"answer":"A"},{"type":"single","stem":"战略性新兴产业重点发展方向是（ ）。","src":"单选·279","options":{"A":"人工智能、机器人、新能源、新材料","B":"传统制造业","C":"房地产","D":"金融业"},"answer":"A"},{"type":"single","stem":"2025年9月1日，习近平主席在天津主持“上海合作组织+”会议时首次提出（ ）。","src":"单选·280","options":{"A":"全球发展倡议","B":"全球安全倡议","C":"全球文明倡议","D":"全球治理倡议"},"answer":"D"},{"type":"single","stem":"党的二十届四中全会通过的《“十五五”规划建议》提出，到2035年我国人均国内生产总值达到（ ）。","src":"单选·281","options":{"A":"世界平均水平","B":"中等发达国家水平","C":"发达国家水平","D":"比2020年翻两番"},"answer":"B"},{"type":"single","stem":"“四个全面”战略布局中居于引领地位的是（ ）。","src":"单选·282","options":{"A":"全面建设社会主义现代化国家","B":"全面深化改革","C":"全面依法治国","D":"全面从严治党"},"answer":"A"},{"type":"single","stem":"中国式现代化是人口规模巨大的现代化，其“巨大”具体指（ ）。","src":"单选·283","options":{"A":"超过现有发达国家人口的总和","B":"约占世界人口的三分之一","C":"是发达国家人口的两倍","D":"是世界上人口最多的国家"},"answer":"A"},{"type":"single","stem":"党的领导制度是我国的（ ）。","src":"单选·284","options":{"A":"根本政治制度","B":"基本政治制度","C":"根本领导制度","D":"重要政治制度"},"answer":"C"},{"type":"single","stem":"2014年（ ），习近平在中央国家安全委员会第一次会议上首次提出总体国家安全观，强调必须坚持总体国家安全观，走出一条中国特色国家安全道路。2015年7月1日公布施行的《中华人民共和国国家安全法》将这一天确定为全民国家安全教育日。","src":"单选·285","options":{"A":"3月15日","B":"4月15日","C":"5月15日","D":"6月15日"},"answer":"B"},{"type":"multiple","stem":"中国特色社会主义理论体系包括（ ）。","src":"多选·1","options":{"A":"毛泽东思想","B":"邓小平理论","C":"“三个代表”重要思想、科学发展观","D":"习近平新时代中国特色社会主义思想"},"answer":"BCD"},{"type":"multiple","stem":"习近平新时代中国特色社会主义思想贯穿着高度的自觉自信，主要体现在（ ）。","src":"多选·2","options":{"A":"对传承中华民族5000多年文明的自觉自信","B":"对发扬党的优良传统的自觉自信","C":"对坚持和发展中国特色社会主义的自觉自信","D":"对党和国家事业光明前景的自觉自信"},"answer":"ABCD"},{"type":"multiple","stem":"世界百年未有之大变局的主要表现包括（ ）。","src":"多选·3","options":{"A":"世界百年未有之大变局加速演进","B":"中华民族伟大复兴进入关键时期，中国式现代化全面推进拓展","C":"科学社会主义在21世纪的中国焕发新的蓬勃生机","D":"中国共产党自我革命开辟新的境界"},"answer":"ABCD"},{"type":"multiple","stem":"中国式现代化必须始终高举（ ）旗帜。","src":"多选·4","options":{"A":"和平","B":"发展","C":"合作","D":"共赢"},"answer":"ABCD"},{"type":"multiple","stem":"习近平新时代中国特色社会主义思想内涵十分丰富，构成这一科学体系的内容包括（ ）。","src":"多选·5","options":{"A":"“十个明确”","B":"“十四个坚持”","C":"“十三个方面成就”","D":"“六个必须坚持”"},"answer":"ABCD"},{"type":"multiple","stem":"中国式现代化是除了包括人口规模巨大的现代化，还包括（ ）的现代化。","src":"多选·6","options":{"A":"全体人民共同富裕","B":"物质文明和精神文明相协调","C":"人与自然和谐共生","D":"走和平发展道路"},"answer":"ABCD"},{"type":"multiple","stem":"中国共产党领导是中国特色社会主义最本质的特征，（ ）。","src":"多选·7","options":{"A":"这是由中国最广大人民根本利益决定的","B":"这是在近代以来中国历史发展中形成的","C":"这决定了中国特色社会主义其他特点和特征","D":"这是实现中华民族伟大复兴历史任务决定的"},"answer":"ABCD"},{"type":"multiple","stem":"中国梦的本质是（ ）。","src":"多选·8","options":{"A":"国家富强","B":"民族振兴","C":"人民幸福","D":"世界团结"},"answer":"ABC"},{"type":"multiple","stem":"人民是历史的创造者，是真正的英雄，具体是指（ ）。","src":"多选·9","options":{"A":"人民群众是社会物质财富的创造者","B":"人民群众是社会精神财富的创造者","C":"人民群众是一切财富的创造者","D":"人民群众是社会变革的决定力量"},"answer":"ABD"},{"type":"multiple","stem":"一切工作成败得失必然要由人民群众来检验，以人民（ ）作为根本标准。","src":"多选·10","options":{"A":"拥护不拥护","B":"赞成不赞成","C":"高兴不高兴","D":"答应不答应"},"answer":"ABCD"},{"type":"multiple","stem":"全面深化改革总目标是：（ ）。","src":"多选·11","options":{"A":"实现社会主义现代化","B":"经济总量达到世界第一","C":"完善和发展中国特色社会主义制度","D":"推进国家治理体系和治理能力现代化"},"answer":"CD"},{"type":"multiple","stem":"党的十一届三中全会以来，我国创造了（ ）两大奇迹。","src":"多选·12","options":{"A":"经济快速发展","B":"社会长期稳定","C":"民族团结","D":"新四大发明"},"answer":"AB"},{"type":"multiple","stem":"全面深化改革开放要坚持正确方法论（ ）。","src":"多选·13","options":{"A":"增强全面深化改革系统性、整体性、协同性","B":"加强顶层设计和摸着石头过河相结合","C":"统筹改革发展稳定","D":"胆子要大，步子要稳；坚持重大改革于法有据"},"answer":"ABCD"},{"type":"multiple","stem":"新发展阶段强调的发展理念包括（ ）。","src":"多选·14","options":{"A":"解放思想","B":"创新、协调","C":"绿色、开放","D":"共享"},"answer":"BCD"},{"type":"multiple","stem":"社会主义基本经济制度是（ ）。","src":"多选·15","options":{"A":"公有制为主体、多种所有制经济共同发展","B":"按劳分配为主体、多种分配方式并存","C":"社会主义市场经济体制","D":"以经济建设为中心，按需分配"},"answer":"ABC"},{"type":"multiple","stem":"加快构建新发展格局（ ）。","src":"多选·16","options":{"A":"国际形势充满不确定性，避免国际交流合作","B":"构建以国内大循环为主","C":"国内国际双循环相互促进","D":"立足依托国内市场，实现国内单循环"},"answer":"BC"},{"type":"multiple","stem":"党的二十大报告强调，要加快建设的战略是（ ）。","src":"多选·17","options":{"A":"教育强国","B":"科技强国","C":"人才强国","D":"文化强国"},"answer":"ABC"},{"type":"multiple","stem":"育人的根本在立德。落实立德树人根本任务，必须着力解决好（ ）问题。","src":"多选·18","options":{"A":"培养什么人","B":"怎么培养人","C":"为谁培养人","D":"培养德才兼备的高素质人才"},"answer":"ABC"},{"type":"multiple","stem":"民主是全人类的共同价值，是人类政治文明发展的成果。人民民主是全面建设社会主义现代化国家的应有之义。以下说法正确的有（ ）。","src":"多选·19","options":{"A":"没有民主就没有社会主义","B":"没有民主就没有社会主义现代化","C":"没有民主就没有中华民族伟大复兴","D":"没有民主就没有世界和平与发展"},"answer":"ABC"},{"type":"multiple","stem":"全过程人民民主的内涵包括（ ）。","src":"多选·20","options":{"A":"过程民主和成果民主、程序民主和实质民主的统一","B":"直接民主和间接民主、人民民主和国家意志的统一","C":"是全链条、全方位、全覆盖的民主","D":"是最广泛、最真实、最管用的民主"},"answer":"ABCD"},{"type":"multiple","stem":"全面依法治国涉及一系列重大关系、利益格局和体制机制问题。习近平指出：“必须正确处理（ ）的关系。”","src":"多选·21","options":{"A":"政治和法治","B":"改革和法治","C":"依法治国和以德治国","D":"依法治国和依规治党"},"answer":"ABCD"},{"type":"multiple","stem":"法治中国建设需要坚持（ ）。","src":"多选·22","options":{"A":"科学立法","B":"严格执法","C":"公正司法","D":"全民守法"},"answer":"ABCD"},{"type":"multiple","stem":"文化是一个国家、一个民族的灵魂。要坚持中国特色社会主义文化发展道路，发展社会主义（ ）。","src":"多选·23","options":{"A":"先进文化","B":"弘扬革命文化","C":"人类普世价值","D":"传承中华优秀传统文化"},"answer":"ABD"},{"type":"multiple","stem":"习近平强调：“没有先进文化的积极引领，没有人民精神世界的极大丰富，没有民族精神力量的不断增强，一个国家、一个民族不可能屹立于世界民族之林。”（ ）。","src":"多选·24","options":{"A":"文化繁荣兴盛是实现中华民族伟大复兴的精神支撑","B":"文化繁荣兴盛是建设社会主义现代化强国的应有之义","C":"文化繁荣兴盛是满足人民日益增长的美好生活需要的内在要求","D":"文化繁荣兴盛是在世界文化激荡中站稳脚跟的前提基础"},"answer":"ABCD"},{"type":"multiple","stem":"生态文明建设需要树立的生态文明理念是（ ）。","src":"多选·25","options":{"A":"尊重自然","B":"顺应自然","C":"保护自然","D":"征服自然"},"answer":"ABC"},{"type":"multiple","stem":"建设一支（ ）的人民军队，是实现“两个一百年”奋斗目标、实现中华民族伟大复兴的战略支撑。","src":"多选·26","options":{"A":"听党指挥","B":"能打胜仗","C":"作风优良","D":"全心全意为人民服务"},"answer":"ABC"},{"type":"multiple","stem":"治国有常，利民为本。民生是老百姓最关心的问题，涉及（ ）等重要领域。","src":"多选·27","options":{"A":"收入分配、就业","B":"教育、医疗","C":"住房、社会保障","D":"婚配、生育"},"answer":"ABC"},{"type":"multiple","stem":"党的十八届三中全会提出创新社会治理体制，从“社会管理”到“社会治理”，虽然只是一字之差，却意味着社会建设（ ）的重大变革。","src":"多选·28","options":{"A":"制度","B":"理念","C":"体制","D":"方式"},"answer":"BCD"},{"type":"multiple","stem":"习近平指出：“我们既要绿水青山，也要金山银山。宁要绿水青山，不要金山银山，而且绿水青山就是金山银山。”绿水青山是（ ）。","src":"多选·29","options":{"A":"自然财富","B":"生态财富","C":"社会财富","D":"经济财富"},"answer":"ABCD"},{"type":"multiple","stem":"总体国家安全观的五大要素，不包括以下（ ）。","src":"多选·30","options":{"A":"以国家利益为中心","B":"以人民安全为宗旨","C":"以政治安全为根本","D":"以世界和平为保障"},"answer":"AD"},{"type":"multiple","stem":"推动构建人类命运共同体，是（ ）。","src":"多选·31","options":{"A":"当代中国共产党人回答和解决关乎人类前途命运的时代之问的中国方案","B":"是应对人类共同挑战、建设更加繁荣美好世界的人间正道","C":"是新时代对外工作的总目标","D":"是全世界共同遵守的准则"},"answer":"ABC"},{"type":"multiple","stem":"习近平新时代中国特色社会主义思想科学回答的重大时代课题包括（ ）。","src":"多选·32","options":{"A":"新时代坚持和发展什么样的中国特色社会主义、怎样坚持和发展中国特色社会主义","B":"什么是社会主义、怎样建设社会主义","C":"建设什么样的社会主义现代化强国、怎样建设社会主义现代化强国","D":"建设什么样的长期执政的马克思主义政党、怎样建设长期执政的马克思主义政党"},"answer":"ACD"},{"type":"multiple","stem":"建设现代化经济体系，就要建设（ ）。","src":"多选·33","options":{"A":"以虚拟经济为主导的现代金融体系","B":"创新引领、协同发展的产业体系","C":"统一开放、竞争有序的市场体系","D":"体现效率、促进公平的收入分配体系"},"answer":"BCD"},{"type":"multiple","stem":"全面从严治党是新时代党的自我革命的伟大实践。全面从严治党，（ ）。","src":"多选·34","options":{"A":"核心是加强党的领导","B":"基础在全面","C":"关键在严","D":"要害在治"},"answer":"ABCD"},{"type":"multiple","stem":"新形势下党执政面临的“四大危险”包括精神懈怠危险、（ ）。","src":"多选·35","options":{"A":"能力不足危险","B":"脱离群众危险","C":"消极腐败危险","D":"动力不足考验"},"answer":"ABC"},{"type":"multiple","stem":"2013年，习近平提出了共同建设（）和（）的倡议，受到国际社会普遍欢迎。（ ）","src":"多选·36","options":{"A":"“海上丝绸之路经济带”","B":"“丝绸之路经济带”","C":"“21世纪海上丝绸之路”","D":"“海上丝绸之路”"},"answer":"BC"},{"type":"multiple","stem":"在枪林弹雨的战场上，面对气焰嚣张的强大敌人，人民军队发出了“三个不相信”的英雄宣言：在革命战士面前（ ）!","src":"多选·37","options":{"A":"不相信有完不成的任务","B":"不相信有克服不了的困难","C":"不相信有攻克不了的堡垒","D":"不相信有战胜不了的敌人"},"answer":"ABD"},{"type":"multiple","stem":"习近平在2012年12月中央军委扩大会议上提出，走中国特色强军之路，为建设一支（ ）的人民军队而奋斗。","src":"多选·38","options":{"A":"听党指挥","B":"能打胜仗","C":"作风优良","D":"纪律严明"},"answer":"ABC"},{"type":"multiple","stem":"关于教育、科技、人才在现代化建设中的地位，正确的有（ ）。","src":"多选·39","options":{"A":"教育、科技、人才是全面建设社会主义现代化国家的基础性、战略性支撑","B":"必须坚持科技是第一生产力、人才是第一资源、创新是第一动力","C":"教育属于民生事业，与国家发展战略没有直接关联","D":"坚持教育优先发展、科技自立自强、人才引领驱动"},"answer":"ABD"},{"type":"multiple","stem":"关于中国特色大国外交，正确的有（ ）。","src":"多选·40","options":{"A":"推动构建人类命运共同体","B":"推动建设相互尊重、公平正义、合作共赢的新型国际关系","C":"坚持走和平发展道路，坚决维护国家主权、安全、发展利益","D":"中国的和平发展以牺牲别国利益、输出意识形态为前提"},"answer":"ABC"},{"type":"judge","stem":"发展新质生产力是高质量发展的内在要求和重要着力点，也是在国际竞争中赢得先机的必然选择。","src":"判断·1","answer":"对"},{"type":"judge","stem":"增强国内大循环内生动力和可靠性，畅通国内国际双循环，对构建新发展格局进行系统部署，要建设强大国内市场。","src":"判断·2","answer":"对"},{"type":"judge","stem":"适应人口形势新变化和人民群众新期待，坚持尽力而为、量力而行，提出一批民生实事，要优化“一老一小”服务。","src":"判断·3","answer":"对"},{"type":"judge","stem":"从国家安全体系和能力建设、经济安全、公共安全、社会治理等方面，系统部署提升经济和社会韧性。其中，夯实经济安全是基础。","src":"判断·4","answer":"对"},{"type":"judge","stem":"“十五五”时期是加快经济社会发展全面绿色转型的关键期，也是以实现碳中和为牵引，协同推进降碳、减污、扩绿、增长，建设美丽中国。","src":"判断·5","answer":"对"},{"type":"judge","stem":"实现人民对美好生活的向往，是中国式现代化的出发点和落脚点。","src":"判断·6","answer":"对"},{"type":"judge","stem":"一个国家、一个民族的强盛，总是以文化兴盛为支撑的。","src":"判断·7","answer":"对"},{"type":"judge","stem":"一个政权的瓦解往往是从思想领域开始的，政治动荡、政权更迭可能在一夜之间发生，思想演化也是转瞬即变。","src":"判断·8","answer":"错"},{"type":"judge","stem":"“天地与我并生，而万物与我为一”的“天人合一”思想是中华文明的鲜明特色和独特标识，代表着我们祖先对处理人与自然关系的重要认识。","src":"判断·9","answer":"对"},{"type":"judge","stem":"社会建设主要包括两个方面重点：一是提高保障和改善民生水平、二是加强和创新社会治理。","src":"判断·10","answer":"对"},{"type":"judge","stem":"推进社会治理现代化的目标是建设人人有责、人人尽责、人人享有的社会治理共同体。","src":"判断·11","answer":"对"},{"type":"judge","stem":"发展是解决民生问题的“总钥匙”，民生是发展的“指南针”。要在发展过程中始终注重民生、保障民生、改善民生。","src":"判断·12","answer":"对"},{"type":"judge","stem":"党的领导和社会主义法治是一致的，社会主义法治必须坚持党的领导，党的领导必须依靠社会主义法治。","src":"判断·13","answer":"对"},{"type":"judge","stem":"中国特色社会主义法治道路是社会主义法治建设成就和经验的集中体现，是建设社会主义法治国家的唯一正确道路。","src":"判断·14","answer":"对"},{"type":"judge","stem":"我们讲依宪治国、依宪执政，同西方所谓“宪政”有着本质区别，不能把二者混为一谈。","src":"判断·15","answer":"对"},{"type":"judge","stem":"法治可以凌驾于一定社会经济、政治和文化所提供的社会条件之上。","src":"判断·16","answer":"错"},{"type":"judge","stem":"依法治国是党领导人民治理国家的基本方式。","src":"判断·17","answer":"对"},{"type":"judge","stem":"发展和安全是一体之两翼、驱动之双轮。发展是安全的基础和目的，安全是发展的条件和保障，发展和安全要同步推进。","src":"判断·18","answer":"对"},{"type":"judge","stem":"发展解决的是动力问题，是推动国家和民族永续绵延的根本支撑。","src":"判断·19","answer":"对"},{"type":"judge","stem":"坚持党对人民军队的绝对领导是人民军队能打仗、打胜仗的军事战略指导。","src":"判断·20","answer":"错"},{"type":"judge","stem":"军事战略科学准确，就是最大的胜算。要增强军事战略指导的进取性和主动性，把备战与止战、威慑与实战、战争行动与和平时期军事力量运用作为一个整体加以运筹。","src":"判断·21","answer":"对"},{"type":"judge","stem":"实现高水平科技自立自强是国家强盛和民族复兴的战略基石。","src":"判断·22","answer":"对"},{"type":"judge","stem":"坚持党对人才工作的全面领导，这是做好人才工作的根本保证。","src":"判断·23","answer":"对"},{"type":"judge","stem":"信息化、知识经济和创新驱动的时代，科技已经成为推动社会发展最活跃、最积极的因素。","src":"判断·24","answer":"错"},{"type":"judge","stem":"人才是国之大计、党之大计，是国家经济社会发展的支撑力量，在国家发展中始终具有基础性先导性全局性地位。","src":"判断·25","answer":"错"},{"type":"judge","stem":"台湾前途在于国家统一，台湾同胞福祉系于民族复兴。","src":"判断·26","answer":"对"},{"type":"judge","stem":"我们党的历史，就是一部不断推进马克思主义中国化的历史，就是一部不断推进理论创新、进行理论创造的历史。","src":"判断·27","answer":"对"},{"type":"judge","stem":"习近平新时代中国特色社会主义思想系统全面、逻辑严密、博大精深。","src":"判断·28","answer":"对"},{"type":"judge","stem":"“三个代表”重要思想是当代中国马克思主义、二十一世纪马克思主义，是中华文化和中国精神的时代精华，实现了马克思主义中国化时代化新的飞跃。","src":"判断·29","answer":"错"},{"type":"judge","stem":"党的自我革命是跳出历史周期率的第一个答案。","src":"判断·30","answer":"错"},{"type":"judge","stem":"政治建设是党永葆生机活力、走好新的赶考之路的必由之路。","src":"判断·31","answer":"错"},{"type":"judge","stem":"中国特色社会主义是照搬马克思主义经典作家设想的模板。","src":"判断·32","answer":"错"},{"type":"judge","stem":"新时代我国社会主要矛盾的变化，改变了我国仍处于并将长期处于社会主义初级阶段的基本国情。","src":"判断·33","answer":"错"},{"type":"judge","stem":"共同富裕是中国特色社会主义的本质要求，我国很快就实现共同富裕。","src":"判断·34","answer":"错"},{"type":"judge","stem":"中国式现代化是人口规模巨大的现代化，这是中国式现代化五个方面中国特色之一。","src":"判断·35","answer":"对"},{"type":"judge","stem":"到2035年，我国要建成富强民主文明和谐美丽的社会主义现代化强国。","src":"判断·36","answer":"错"},{"type":"judge","stem":"共同富裕是中国特色社会主义的本质要求，是中国式现代化的重要特征。","src":"判断·37","answer":"对"},{"type":"judge","stem":"江山就是人民，人民就是江山，中国共产党领导人民打江山、守江山，守的是人民的心。","src":"判断·38","answer":"对"},{"type":"judge","stem":"改革开放是决定当代中国命运的关键一招，也是解决我国一切问题的基础和关键。","src":"判断·39","answer":"错"},{"type":"judge","stem":"坚持走中国特色社会主义政治发展道路，全面发展全过程人民民主，社会主义民主政治制度化、规范化、程序化全面推进。","src":"判断·40","answer":"对"},{"type":"judge","stem":"高水平对外开放就是简单地降低关税、扩大市场准入。","src":"判断·41","answer":"错"},{"type":"judge","stem":"中华优秀传统文化是中华文明的智慧结晶和精华所在，是中华民族的根和魂。","src":"判断·42","answer":"对"},{"type":"judge","stem":"意识形态工作是为国家立心、为民族立魂的工作。","src":"判断·43","answer":"对"},{"type":"judge","stem":"保护生态环境就是保护生产力，改善生态环境就是发展生产力。","src":"判断·44","answer":"对"},{"type":"judge","stem":"推进“双碳”工作是一场广泛而深刻的经济社会系统性变革，为抢占发展先机可以急于求成、毕其功于一役。","src":"判断·45","answer":"错"},{"type":"judge","stem":"加强生态文明建设，必然要以牺牲经济增长为代价。","src":"判断·46","answer":"错"},{"type":"judge","stem":"2027年实现建军一百年奋斗目标，是国防和军队现代化新“三步走”十分紧要的一步。","src":"判断·47","answer":"对"},{"type":"judge","stem":"到2035年，我国要基本实现国防和军队现代化。","src":"判断·48","answer":"对"},{"type":"judge","stem":"特别行政区享有的高度自治权包括行政管理权、立法权、独立的司法权和终审权，以及外交、国防事务的管理权。","src":"判断·49","answer":"错"},{"type":"judge","stem":"“一国两制”是指在统一的国家之内，国家主体实行社会主义制度，个别地区依法实行资本主义制度。","src":"判断·50","answer":"对"},{"type":"judge","stem":"习近平总书记指出，“第二个结合”是又一次思想解放。","src":"判断·51","answer":"对"},{"type":"judge","stem":"中国特色社会主义最本质的特征是中国共产党领导，中国特色社会主义制度的最大优势也是中国共产党领导。","src":"判断·52","answer":"对"},{"type":"judge","stem":"到2035年基本实现社会主义现代化，到2050年把我国建成富强民主文明和谐的社会主义现代化强国。","src":"判断·53","answer":"错"},{"type":"judge","stem":"共同富裕是全体人民共同富裕，是人民群众物质生活和精神生活都富裕，可以整齐划一、同步实现。","src":"判断·54","answer":"错"},{"type":"judge","stem":"我国社会主义基本经济制度包括公有制为主体、多种所有制经济共同发展的所有制结构，按劳分配为主体、多种分配方式并存的分配制度，以及社会主义市场经济体制。","src":"判断·55","answer":"对"},{"type":"judge","stem":"2026年《政府工作报告》首次提出“打造智能经济新形态”。","src":"判断·56","answer":"对"},{"type":"judge","stem":"总体国家安全观以人民安全为宗旨、以政治安全为根本、以经济安全为基础、以军事安全为依托。","src":"判断·57","answer":"错"},{"type":"judge","stem":"党在新时代的强军目标是建设一支听党指挥、能打胜仗、作风优良的人民军队，到2035年实现建军一百年奋斗目标。","src":"判断·58","answer":"错"},{"type":"judge","stem":"自我革命是中国共产党跳出治乱兴衰历史周期率的第二个答案。","src":"判断·59","answer":"对"},{"type":"judge","stem":"人民在一个国家的地位是由这个国家的人民数量决定的。","src":"判断·60","answer":"错"},{"type":"judge","stem":"新发展理念的共享发展注重解决发展的内在要求。","src":"判断·61","answer":"错"},{"type":"judge","stem":"民主是全人类的共同价值，是人类政治文明发展的成果。目前，西方的自由民主是最高形式。","src":"判断·62","answer":"错"},{"type":"judge","stem":"一个国家软实力，从根本上说，取决于其文化的生命力、凝聚力、感召力。","src":"判断·63","answer":"错"},{"type":"judge","stem":"“一国两制”伟大构想，最早是针对香港和澳门问题。","src":"判断·64","answer":"错"},{"type":"judge","stem":"推动全体人民共同富裕与促进人的全面发展不是高度统一的。","src":"判断·65","answer":"错"},{"type":"judge","stem":"全面深化改革总目标是：完善和发展中国特色社会主义制度、推进国家治理体系和治理能力现代化。其中，推进国家治理体系和治理能力现代化规定了改革的方向。","src":"判断·66","answer":"错"},{"type":"judge","stem":"新发展理念是实现高质量发展的指导原则，贯彻新发展理念是关系我国发展全局的一场深刻变革。","src":"判断·67","answer":"对"},{"type":"essay","stem":"如何理解中国式现代化的中国特色和本质要求？","src":"论述·1"},{"type":"essay","stem":"如何理解高质量发展的内涵与重大意义？","src":"论述·2"},{"type":"essay","stem":"如何理解让人民生活幸福是“国之大者”？","src":"论述·3"},{"type":"essay","stem":"新时代为什么“坚定中国特色社会主义文化自信”？","src":"论述·4"},{"type":"essay","stem":"推动构建人类命运共同体的价值基础和重要依托是什么？","src":"论述·5"},{"type":"essay","stem":"如何理解“以政治建设为统领深入推进党的建设”？","src":"论述·6"}];
+const BANK2 = [{"type": "single", "stem": "习近平总书记指出：“思想政治工作从根本上说是做人的工作，必须围绕学生、关照学生、服务学生，不断提高学生思想水平、政治觉悟、道德品质、文化素养，让学生成为__的人才。”", "options": {"A": "德才兼备、全面发展", "B": "专业技能过硬", "C": "考研就业优先", "D": "追求个体自由"}, "answer": "A", "src": "绪单选·1"}, {"type": "single", "stem": "《大学思政课II》的核心逻辑可概括为（）", "options": {"A": "勤学修德，明辨笃实，知行合一", "B": "修己安人，家国天下，胸怀四海", "C": "文以载道，以文化人，着眼于人，落脚于人", "D": "立德树人，培根铸魂，强国有我"}, "answer": "C", "src": "绪单选·2"}, {"type": "single", "stem": "专业课以“育才”为主，《大学思政课II》的核心任务则是（）", "options": {"A": "育人", "B": "应试刷题", "C": "政策宣讲", "D": "党史记忆"}, "answer": "A", "src": "绪单选·3"}, {"type": "single", "stem": "古字“教(xiào)”是“学”的古写，《说文解字》将其解释为（）", "options": {"A": "觉悟", "B": "读书", "C": "效仿", "D": "记忆"}, "answer": "A", "src": "绪单选·4"}, {"type": "single", "stem": "古人训诂“学，效也”，其中“效”的含义是（）", "options": {"A": "效法天道与先贤德行", "B": "模仿考试技巧", "C": "照搬网络观点", "D": "效仿他人刷题"}, "answer": "A", "src": "绪单选·5"}, {"type": "single", "stem": "“世事洞明皆学问，人情练达即文章”出自（）", "options": {"A": "《论语》", "B": "曹雪芹《红楼梦》", "C": "《孟子》", "D": "《中庸》"}, "answer": "B", "src": "绪单选·6"}, {"type": "single", "stem": "“学以成人”中的“成人”是指（）", "options": {"A": "年满18周岁的生理成年", "B": "拿到大学毕业证书", "C": "实现财富自由", "D": "人格德性的完成"}, "answer": "D", "src": "绪单选·7"}, {"type": "single", "stem": "马克思指出：“人的本质在其现实性上，它是（）。”", "options": {"A": "自我意识的集合", "B": "一切社会关系的总和", "C": "先天人性的展开", "D": "欲望的总和"}, "answer": "B", "src": "绪单选·8"}, {"type": "single", "stem": "“人之所以异于禽兽者几希；庶民去之，君子存之”出自（）", "options": {"A": "《论语》", "B": "《大学》", "C": "《孟子·离娄下》", "D": "《中庸》"}, "answer": "C", "src": "绪单选·9"}, {"type": "single", "stem": "孔子论孝：“今之孝者，是谓能养。至于犬马，皆能有养；（），何以别乎？”", "options": {"A": "能利", "B": "不敬", "C": "能劳", "D": "能惠"}, "answer": "B", "src": "绪单选·10"}, {"type": "single", "stem": "董仲舒《春秋繁露·实性》提出：“止之内谓之天性，止之外谓之（）。”", "options": {"A": "人事", "B": "天命", "C": "天道", "D": "心性"}, "answer": "A", "src": "绪单选·11"}, {"type": "single", "stem": "《论语·宪问》中子路问成人，孔子给出的、当代人可践行的底线标准是（）", "options": {"A": "穷神知化，内圣外王", "B": "修己以安百姓", "C": "臧武仲之知，公绰之不欲", "D": "见利思义，见危授命，久要不忘平生之言"}, "answer": "D", "src": "绪单选·12"}, {"type": "single", "stem": "孔子回答子路问君子时，修身进阶的第一层是（）", "options": {"A": "修己以安百姓", "B": "修己以敬", "C": "修己以安人", "D": "内圣外王"}, "answer": "B", "src": "绪单选·13"}, {"type": "single", "stem": "孔子修身进阶的链条是“修己以敬（）修己以安百姓”", "options": {"A": "克己复礼", "B": "见利思义", "C": "修己以安人", "D": "久要不忘平生之言"}, "answer": "C", "src": "绪单选·14"}, {"type": "single", "stem": "北宋周敦颐提出的修身理想是“（），贤希圣，圣希天”。", "options": {"A": "士希贤", "B": "民希士", "C": "人希贤", "D": "君希圣"}, "answer": "A", "src": "绪单选·15"}, {"type": "single", "stem": "下列不属于孔子“成人”底线标准的是（）", "options": {"A": "见利思义", "B": "见危授命", "C": "久要不忘平生之言", "D": "文之以礼乐"}, "answer": "D", "src": "绪单选·16"}, {"type": "single", "stem": "孔子提出的君子常规标准包括知、不欲(廉)、勇、艺，此外还必须（）", "options": {"A": "博览群书", "B": "追求财富", "C": "文之以礼乐", "D": "远离集体"}, "answer": "C", "src": "绪单选·17"}, {"type": "single", "stem": "《礼记·中庸》描述理想成人境界：“致中和，（），万物育焉。”", "options": {"A": "四时行焉", "B": "大道行焉", "C": "仁义行焉", "D": "天地位焉"}, "answer": "D", "src": "绪单选·18"}, {"type": "single", "stem": "“古之欲明明德于天下者，先治其国；欲治其国者，先齐其家；欲齐其家者，先修其身”出自（）", "options": {"A": "《中庸》", "B": "《大学》", "C": "《论语》", "D": "《孟子》"}, "answer": "B", "src": "绪单选·19"}, {"type": "single", "stem": "西方启蒙运动时期，康德提出的口号是（）", "options": {"A": "己所不欲，勿施于人", "B": "天下大同", "C": "要有勇气运用你自己的理智", "D": "仁者爱人"}, "answer": "C", "src": "绪单选·20"}, {"type": "single", "stem": "西方启蒙成人观的核心标尺是（）", "options": {"A": "人伦共同体的德性淬炼", "B": "个体独立、理性自主", "C": "推己及人", "D": "修身成全家国"}, "answer": "B", "src": "绪单选·21"}, {"type": "single", "stem": "儒家“成人”的成长路径是（）", "options": {"A": "摆脱一切规训、释放天性", "B": "集体完全服从个体", "C": "契约至上、拒绝人伦", "D": "礼乐教化、每日自省修身"}, "answer": "D", "src": "绪单选·22"}, {"type": "single", "stem": "当代青年第一重精神困境是教育功利化，表现为（）、育才忘人。", "options": {"A": "重道轻术", "B": "重术轻道", "C": "道术并重", "D": "道术俱轻"}, "answer": "B", "src": "绪单选·23"}, {"type": "single", "stem": "“有道无术尚可求学弥补，（）则才干只会沦为谋私工具。”", "options": {"A": "道术合一", "B": "弃道求仁", "C": "守道弃仁", "D": "有术无道"}, "answer": "D", "src": "绪单选·24"}, {"type": "single", "stem": "数字时代AI工具带来的深层危机，是消解人的（）", "options": {"A": "专业知识", "B": "记忆容量", "C": "精神主体性", "D": "信息获取速度"}, "answer": "C", "src": "绪单选·25"}, {"type": "single", "stem": "《礼记·中庸》提出，数字时代独处线上学习时，君子应当（）", "options": {"A": "随心所欲", "B": "慎其独也", "C": "借助AI完成全部作业", "D": "回避深度思考"}, "answer": "B", "src": "绪单选·26"}, {"type": "single", "stem": "习近平总书记强调青年价值观养成：“（），凿井者，起于三寸之坎，以就万仞之深。”", "options": {"A": "青年强则国家强", "B": "少年有志则国有志", "C": "人生的扣子从一开始就要扣好", "D": "扣好人生每一粒扣子"}, "answer": "C", "src": "绪单选·27"}, {"type": "single", "stem": "习近平总书记指出，思想文化是一个国家、一个民族的（）。", "options": {"A": "财富", "B": "制度", "C": "历史", "D": "灵魂"}, "answer": "D", "src": "绪单选·28"}, {"type": "single", "stem": "习近平总书记指出：“我们生而为中国人，最根本的是我们有中国人的独特精神世界，有（）的价值观。”", "options": {"A": "外来输入", "B": "书本背诵", "C": "百姓日用而不觉", "D": "网络流行"}, "answer": "C", "src": "绪单选·29"}, {"type": "single", "stem": "下列不属于中华文明五大突出特性的是（）", "options": {"A": "连续性", "B": "创新性", "C": "排他性", "D": "和平性"}, "answer": "C", "src": "绪单选·30"}, {"type": "single", "stem": "中华优秀传统文化六大精神特质中排在第一位的是（）", "options": {"A": "重民本", "B": "讲仁爱", "C": "守诚信", "D": "崇正义"}, "answer": "B", "src": "绪单选·31"}, {"type": "single", "stem": "习近平总书记指出：“没有高度的（），没有文化的繁荣兴盛，就没有中华民族伟大复兴。”", "options": {"A": "文化自信", "B": "经济发展", "C": "科技实力", "D": "军事实力"}, "answer": "A", "src": "绪单选·32"}, {"type": "single", "stem": "习近平总书记指出：“（）是又一次的思想解放。”", "options": {"A": "解放思想", "B": "改革开放", "C": "第二个结合", "D": "中国式现代化"}, "answer": "C", "src": "绪单选·33"}, {"type": "single", "stem": "思想文化的育人功能不包括（）", "options": {"A": "凝聚功能", "B": "指引功能", "C": "滋养功能", "D": "资本增殖功能"}, "answer": "D", "src": "绪单选·34"}, {"type": "single", "stem": "《论语·泰伯》云：“（），立于礼，成于乐。”", "options": {"A": "兴于诗", "B": "志于道", "C": "据于德", "D": "游于艺"}, "answer": "A", "src": "绪单选·35"}, {"type": "single", "stem": "缺失文化灵魂，个体层面容易成为（）", "options": {"A": "德才兼备的时代新人", "B": "理性的文化自信者", "C": "担当民族复兴大任的青年", "D": "“有知识、无思想，有技能、无灵魂”的空心人"}, "answer": "D", "src": "绪单选·36"}, {"type": "single", "stem": "《大学思政课II》全书共八章，作为总领开篇的是（）", "options": {"A": "第一章、第二章", "B": "第三章", "C": "第四章", "D": "第八章"}, "answer": "A", "src": "绪单选·37"}, {"type": "single", "stem": "《大学思政课II》第三章的核心主题是（）", "options": {"A": "文以载道", "B": "修身为本", "C": "家国情怀", "D": "胸怀天下"}, "answer": "B", "src": "绪单选·38"}, {"type": "single", "stem": "《大学思政课II》第八章的格局升华主题是（）", "options": {"A": "审美之境", "B": "科技之维", "C": "胸怀天下", "D": "法治素养"}, "answer": "C", "src": "绪单选·39"}, {"type": "single", "stem": "习近平总书记对青年提出的八字要求，也是《大学思政课II》三维育人目标的根本遵循，即（）", "options": {"A": "爱国、进步、民主、科学", "B": "格物、致知、诚意、正心", "C": "富强、民主、文明、和谐", "D": "勤学、修德、明辨、笃实"}, "answer": "D", "src": "绪单选·40"}, {"type": "single", "stem": "《大学思政课II》的学习原则是古为今用、中西互鉴、（）。", "options": {"A": "功利实用", "B": "知行合一", "C": "复古守旧", "D": "全盘西化"}, "answer": "B", "src": "绪单选·41"}, {"type": "single", "stem": "王阳明《传习录》云：“（），行是知之成。”", "options": {"A": "知是行之始", "B": "行胜于言", "C": "知行难两全", "D": "知易行难"}, "answer": "A", "src": "绪单选·42"}, {"type": "single", "stem": "《大学思政课II》的实操学习路径是明理、读经、（）、力行。", "options": {"A": "明辨", "B": "刷题", "C": "背诵", "D": "考试"}, "answer": "A", "src": "绪单选·43"}, {"type": "single", "stem": "《大学思政课II》学习成效的双重检验标准是内在精神标尺和（）", "options": {"A": "卷面分数", "B": "考勤记录", "C": "作业完成数量", "D": "外在行动标尺"}, "answer": "D", "src": "绪单选·44"}, {"type": "single", "stem": "党的二十大报告指出：“当代中国青年（），施展才干的舞台无比广阔，实现梦想的前景无比光明。”", "options": {"A": "任重道远", "B": "机遇重重", "C": "使命在肩", "D": "生逢其时"}, "answer": "D", "src": "绪单选·45"}, {"type": "single", "stem": "《大学思政课II》所讲的“第二个结合”是指（）", "options": {"A": "传统文化与流行文化的结合", "B": "东方文化与西方文化的简单拼接", "C": "马克思主义基本原理同中华优秀传统文化相结合", "D": "理论学习与考试考核的结合"}, "answer": "C", "src": "绪单选·46"}, {"type": "single", "stem": "儒家“内圣外王”理想中，“内圣”指向内的（）", "options": {"A": "修身自省、涵养德行", "B": "追求物质财富", "C": "向外建功立业", "D": "追逐流量名望"}, "answer": "A", "src": "绪单选·47"}, {"type": "single", "stem": "儒家“内圣外王”理想中，“外王”指向外的（）", "options": {"A": "独善其身、不问世事", "B": "立足所长、服务家国、贡献社会", "C": "只专注个人专业考证", "D": "逃避社会责任"}, "answer": "B", "src": "绪单选·48"}, {"type": "single", "stem": "面对AI辅助学习，当代大学生最需要守护的是（）", "options": {"A": "复制粘贴的效率", "B": "快速完成作业的速度", "C": "独立思辨与精神主体性", "D": "降低思考成本"}, "answer": "C", "src": "绪单选·49"}, {"type": "single", "stem": "《大学思政课II》绪论的主线主题是（）", "options": {"A": "职业规划与就业指导", "B": "党史理论与政策背诵", "C": "心理健康诊疗", "D": "学以成人，铸魂修身"}, "answer": "D", "src": "绪单选·50"}, {"type": "multiple", "stem": "绪论提出的青年三大现实之问，涉及的青年痛点有（）", "options": {"A": "如何快速掌握求职面试技巧", "B": "大学目标是否仅仅是绩点与高薪", "C": "AI工具依赖带来的独立思考危机", "D": "文化心态割裂，盲目美化外来、贬低本土文化"}, "answer": "BCD", "src": "绪多选·1"}, {"type": "multiple", "stem": "《论语·宪问》中孔子讲“成人”的三层标准包括（）", "options": {"A": "底线标准：见利思义、见危授命、久要不忘平生之言", "B": "常规标准：知、不欲(廉)、勇、艺，文之以礼乐", "C": "理想标准：穷神知化，内圣外王", "D": "生存标准：吃饱穿暖，物质富足"}, "answer": "ABC", "src": "绪多选·2"}, {"type": "multiple", "stem": "孔子“修己以敬-修己以安人-修己以安百姓”的进阶，对应当代大学生（）", "options": {"A": "修己以敬：管好品行，守住是非底线，慎独自律", "B": "修己以安人：善待家人、团结同学，体谅互助包容", "C": "修己以安百姓：小我融入大我，服务社会、报效国家", "D": "修己以安百姓：普通人难以企及，不必作为价值追求"}, "answer": "ABC", "src": "绪多选·3"}, {"type": "multiple", "stem": "当代青年的三重精神困境包括（）", "options": {"A": "物质过于匮乏，无法满足基本生活", "B": "教育功利化，重术轻道、育才忘人", "C": "数字困局，AI与算法消解人的精神主体性", "D": "多元思潮冲击，利己主义与文化虚无"}, "answer": "BCD", "src": "绪多选·4"}, {"type": "multiple", "stem": "中华文明的五大突出特性包括（）", "options": {"A": "连续性", "B": "创新性", "C": "统一性", "D": "包容性", "E": "和平性"}, "answer": "ABCDE", "src": "绪多选·5"}, {"type": "multiple", "stem": "中华优秀传统文化六大精神特质包括讲仁爱、重民本、（）、尚和合、求大同。", "options": {"A": "守诚信", "B": "崇正义", "C": "重功利", "D": "尚竞争"}, "answer": "AB", "src": "绪多选·6"}, {"type": "multiple", "stem": "思想文化对个体、民族、国家的育人功能有（）", "options": {"A": "资本增值功能", "B": "凝聚功能", "C": "指引功能", "D": "滋养功能"}, "answer": "BCD", "src": "绪多选·7"}, {"type": "multiple", "stem": "《大学思政课II》的学习原则有（）", "options": {"A": "全盘复古，照搬古代制度习俗", "B": "古为今用，活化传统智慧解决当代困境", "C": "中西互鉴，立足中国主体辩证吸收西方优势", "D": "知行合一，拒绝纸上谈兵，落实于言行实践"}, "answer": "BCD", "src": "绪多选·8"}, {"type": "multiple", "stem": "《大学思政课II》提出的四类实操学习路径是（）", "options": {"A": "明理：把握理论逻辑，建立正确认知", "B": "读经：深耕经典原著，夯实文化根基", "C": "明辨：锤炼思辨，理性判断网络思潮", "D": "力行：慎独修身，投身社会实践"}, "answer": "ABCD", "src": "绪多选·9"}, {"type": "multiple", "stem": "《大学思政课II》实现了三重理论贯通，即（）", "options": {"A": "西方极端个人主义思想", "B": "儒家千年修身成人思想", "C": "马克思主义人的全面发展理论", "D": "习近平总书记关于青年立德修身与文化自信的重要论述"}, "answer": "BCD", "src": "绪多选·10"}, {"type": "judge", "stem": "《大学思政课II》只作政策解读，不直面青年成长困惑。", "answer": "错", "src": "绪判断·1", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "儒家“学以成人”的“学”仅指读书刷题、考取证书。", "answer": "错", "src": "绪判断·2", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "孟子认为，人与禽兽的差别在于精神道义与价值追求。", "answer": "对", "src": "绪判断·3", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "孔子认为“能养”即真正的孝，物质供养便是全部。", "answer": "错", "src": "绪判断·4", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "成人是人格德性的完成，需经后天学习修身。", "answer": "对", "src": "绪判断·5", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "西方启蒙成人观可全盘照搬为中国青年的成长路径。", "answer": "错", "src": "绪判断·6", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "AI时代的一大危机是复制AI作业、放弃独立思考。", "answer": "对", "src": "绪判断·7", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "思想文化只是娱乐民俗，与民族灵魂无关。", "answer": "错", "src": "绪判断·8", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "“第二个结合”即马克思主义基本原理同中华优秀传统文化相结合。", "answer": "对", "src": "绪判断·9", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "学习成效只看卷面分数，与日常言行实践无关。", "answer": "错", "src": "绪判断·10", "options": {"A": "正确", "B": "错误"}}, {"type": "essay", "stem": "结合“学以成人”的相关理论，联系校园中存在的学业内卷、AI依赖、精致利己等现象，谈谈儒家视域下“成人”的内涵，以及新时代大学生如何践行“学以成人”，避免沦为“工具人”。", "src": "绪论述·1"}, {"type": "essay", "stem": "习近平总书记指出，思想文化是一个国家、一个民族的灵魂。请结合《大学思政课II》的学习，谈谈思想文化为什么是当代青年安身立命的精神之魂；分析部分青年出现文化自卑、崇洋媚外心态的成因，并说明新时代大学生如何建立理性稳定的文化自信。", "src": "绪论述·2"}, {"type": "single", "stem": "“文以载道”这一命题最早出自何处?", "options": {"A": "《论语》", "B": "《道德经》", "C": "周敦颐《通书·文辞》", "D": "《大学》"}, "answer": "C", "src": "一单选·1"}, {"type": "single", "stem": "习近平总书记指出，“文化是一个国家、一个民族的”:", "options": {"A": "财富", "B": "根基", "C": "力量", "D": "灵魂"}, "answer": "D", "src": "一单选·2"}, {"type": "single", "stem": "提出中华文明起源“满天星斗”说的是哪位学者?", "options": {"A": "钱穆", "B": "费孝通", "C": "梁启超", "D": "苏秉琦"}, "answer": "D", "src": "一单选·3"}, {"type": "single", "stem": "下列文化遗存中，属于长江下游、以规模宏大的水利工程和神徽玉琮展现早期国家形态的是:", "options": {"A": "红山文化", "B": "仰韶文化", "C": "良渚文化", "D": "龙山文化"}, "answer": "C", "src": "一单选·4"}, {"type": "single", "stem": "距今约4000年左右，各区域文化向中原汇聚，形成以哪一文化为代表的“中原核心”?", "options": {"A": "二里头文化", "B": "大汶口文化", "C": "河姆渡文化", "D": "殷墟文化"}, "answer": "A", "src": "一单选·5"}, {"type": "single", "stem": "从生存方式看，中华文明是典型的:", "options": {"A": "游牧文明", "B": "海洋文明", "C": "超大规模精耕细作型农耕文明", "D": "商业文明"}, "answer": "C", "src": "一单选·6"}, {"type": "single", "stem": "古埃及象形文字、两河楔形文字都成了“死文字”，唯独汉字三千年一脉相承，其根本原因在于汉字:", "options": {"A": "是拼音文字", "B": "是表意文字，结构与意义高度稳定", "C": "笔画简单易学", "D": "使用人口众多"}, "answer": "B", "src": "一单选·7"}, {"type": "single", "stem": "“书同文、车同轨、行同伦”、确立制度框架的是哪一朝代?", "options": {"A": "西周", "B": "秦代", "C": "汉代", "D": "唐代"}, "answer": "B", "src": "一单选·8"}, {"type": "single", "stem": "“罢黜百家，独尊儒术”，完成思想文化整合的是:", "options": {"A": "秦始皇", "B": "汉高祖", "C": "汉武帝", "D": "汉光武帝"}, "answer": "C", "src": "一单选·9"}, {"type": "single", "stem": "“礼者，天地之序也;乐者，天地之和也”出自:", "options": {"A": "《论语》", "B": "《荀子》", "C": "《礼记·乐记》", "D": "《尚书》"}, "answer": "C", "src": "一单选·10"}, {"type": "single", "stem": "“礼”的核心功能在于:", "options": {"A": "调和情感、消除隔阂", "B": "区分差别、明确秩序", "C": "追求绝对平等", "D": "强化神权统治"}, "answer": "B", "src": "一单选·11"}, {"type": "single", "stem": "“乐”的独特功能在于:", "options": {"A": "规范等级秩序", "B": "区分社会差别", "C": "调和情感、消除隔阂", "D": "维护君主权威"}, "answer": "C", "src": "一单选·12"}, {"type": "single", "stem": "中国古代“制礼作乐”，将原始祭祀礼仪改造为涵盖政治体制与社会生活的行为规范体系的是:", "options": {"A": "周公", "B": "孔子", "C": "荀子", "D": "董仲舒"}, "answer": "A", "src": "一单选·13"}, {"type": "single", "stem": "面对“礼崩乐坏”的乱局，将“礼”与“仁”结合、赋予礼乐制度深刻伦理灵魂的是:", "options": {"A": "孟子", "B": "荀子", "C": "孔子", "D": "老子"}, "answer": "C", "src": "一单选·14"}, {"type": "single", "stem": "“殷人尊神，率民以事神，先鬼而后礼”反映的是哪个朝代的文化特征?", "options": {"A": "夏代", "B": "商代", "C": "西周", "D": "春秋"}, "answer": "B", "src": "一单选·15"}, {"type": "single", "stem": "孔子“子不语怪力乱神”体现的中华文明精神是:", "options": {"A": "迷信鬼神", "B": "政教合一", "C": "重人轻神的道德理性", "D": "追求彼岸世界"}, "answer": "C", "src": "一单选·16"}, {"type": "single", "stem": "“民惟邦本，本固邦宁”出自:", "options": {"A": "《尚书·五子之歌》", "B": "《孟子·尽心下》", "C": "《论语·为政》", "D": "《礼记·礼运》"}, "answer": "A", "src": "一单选·17"}, {"type": "single", "stem": "“民为贵，社稷次之，君为轻”是谁提出的?", "options": {"A": "董仲舒", "B": "孔子", "C": "荀子", "D": "孟子"}, "answer": "D", "src": "一单选·18"}, {"type": "single", "stem": "“修身、齐家、治国、平天下”出自:", "options": {"A": "《论语》", "B": "《中庸》", "C": "《大学》", "D": "《孟子》"}, "answer": "C", "src": "一单选·19"}, {"type": "single", "stem": "“人法地，地法天，天法道，道法自然”出自:", "options": {"A": "孟子", "B": "孔子", "C": "庄子", "D": "老子"}, "answer": "D", "src": "一单选·20"}, {"type": "single", "stem": "提出“民吾同胞，物吾与也”(民胞物与)伟大命题的是:", "options": {"A": "周敦颐", "B": "张载", "C": "程颢", "D": "王阳明"}, "answer": "B", "src": "一单选·21"}, {"type": "single", "stem": "古人观察太阳运行制定“二十四节气”，何时播种、耕作、收获均顺应自然节奏，这体现的生存智慧是:", "options": {"A": "征服自然", "B": "顺天应时", "C": "人定胜天", "D": "消极无为"}, "answer": "B", "src": "一单选·22"}, {"type": "single", "stem": "习近平总书记2023年6月2日在文化传承发展座谈会上，将中华文明的突出特性概括为几个方面?", "options": {"A": "四个", "B": "三个", "C": "六个", "D": "五个"}, "answer": "D", "src": "一单选·23"}, {"type": "single", "stem": "中国传统思想中“天人合一”理念的核心要义是:", "options": {"A": "人可以主宰、征服自然万物", "B": "人与自然和谐共生，顺应自然规律", "C": "人应当完全被动听命于上天，不可有为", "D": "自然界拥有人格化神灵，可以赏善罚恶"}, "answer": "B", "src": "一单选·24"}, {"type": "single", "stem": "被称为“中国的第五大发明”、直接启发现代西方文官制度的制度是:", "options": {"A": "世卿世禄制", "B": "察举制", "C": "九品中正制", "D": "科举制"}, "answer": "D", "src": "一单选·25"}, {"type": "single", "stem": "“国有史、地有志、家有谱”主要体现的中华文明突出特性是:", "options": {"A": "创新性", "B": "连续性", "C": "包容性", "D": "和平性"}, "answer": "B", "src": "一单选·26"}, {"type": "single", "stem": "著名人类学家费孝通先生提出的著名理论是:", "options": {"A": "历史终结论", "B": "“满天星斗”说", "C": "文明冲突论", "D": "“中华民族多元一体格局”理论"}, "answer": "D", "src": "一单选·27"}, {"type": "single", "stem": "“夷狄入中国，则中国之”表明“中国”主要是一个什么概念?", "options": {"A": "种族概念", "B": "血缘概念", "C": "文明与文化概念", "D": "纯粹地理概念"}, "answer": "C", "src": "一单选·28"}, {"type": "single", "stem": "“三教合一”中的“三教”是指:", "options": {"A": "儒、墨、道", "B": "儒、释、道", "C": "道、法、墨", "D": "儒、法、道"}, "answer": "B", "src": "一单选·29"}, {"type": "single", "stem": "“各美其美，美人之美，美美与共，天下大同”是谁提出的?", "options": {"A": "季羡林", "B": "苏秉琦", "C": "梁漱溟", "D": "费孝通"}, "answer": "D", "src": "一单选·30"}, {"type": "single", "stem": "15世纪初七下西洋，带去丝绸、茶叶、瓷器与和平问候，没有占领一寸土地、没有建立一个殖民地的是:", "options": {"A": "张骞", "B": "郑和", "C": "鉴真", "D": "玄奘"}, "answer": "B", "src": "一单选·31"}, {"type": "single", "stem": "“不战而屈人之兵，善之善者也”出自:", "options": {"A": "《孙子兵法》", "B": "《孙膑兵法》", "C": "《吴子兵法》", "D": "《六韬》"}, "answer": "A", "src": "一单选·32"}, {"type": "single", "stem": "“国虽大，好战必亡;天下虽安，忘战必危”体现的中华文明和平观是:", "options": {"A": "放弃一切武力", "B": "崇尚和平但绝不放松戒备", "C": "穷兵黩武", "D": "以扩张求安全"}, "answer": "B", "src": "一单选·33"}, {"type": "single", "stem": "中国古代史官“秉笔直书”的传统，最能体现中华文明哪一价值取向?", "options": {"A": "尚和合", "B": "崇正义", "C": "求大同", "D": "顺天应时"}, "answer": "B", "src": "一单选·34"}, {"type": "single", "stem": "“己所不欲，勿施于人”出自:", "options": {"A": "《论语·颜渊》", "B": "《孟子·梁惠王上》", "C": "《大学》", "D": "《中庸》"}, "answer": "A", "src": "一单选·35"}, {"type": "single", "stem": "“老吾老，以及人之老;幼吾幼，以及人之幼”是谁的思想?", "options": {"A": "曾子", "B": "孔子", "C": "荀子", "D": "孟子"}, "answer": "D", "src": "一单选·36"}, {"type": "single", "stem": "儒家“仁爱”如水面涟漪般由近及远推扩，其起点是", "options": {"A": "亲亲", "B": "仁民", "C": "爱物", "D": "一体之仁"}, "answer": "A", "src": "一单选·37"}, {"type": "single", "stem": "“一方有难，八方支援”从抗洪抢险到地震救援，素不相识者之间的守望相助，主要体现哪种精神特质?", "options": {"A": "讲仁爱", "B": "守诚信", "C": "崇正义", "D": "尚和合"}, "answer": "A", "src": "一单选·38"}, {"type": "single", "stem": "商鞅变法中“徙木立信”的做法主要体现了中华文明哪种精神特质?", "options": {"A": "崇正义", "B": "守诚信", "C": "尚和合", "D": "求大同"}, "answer": "B", "src": "一单选·39"}, {"type": "single", "stem": "“君子喻于义，小人喻于利”出自:", "options": {"A": "《论语·里仁》", "B": "《论语·学而》", "C": "《孟子》", "D": "《荀子》"}, "answer": "A", "src": "一单选·40"}, {"type": "single", "stem": "“法不阿贵，绳不挠曲”出自:", "options": {"A": "《韩非子》", "B": "《商君书》", "C": "《管子》", "D": "《墨子》"}, "answer": "A", "src": "一单选·41"}, {"type": "single", "stem": "“和实生物，同则不继”出自:", "options": {"A": "《国语·郑语》", "B": "《周易》", "C": "《老子》", "D": "《庄子》"}, "answer": "A", "src": "一单选·42"}, {"type": "single", "stem": "“君子和而不同，小人同而不和”出自:", "options": {"A": "《论语·子路》", "B": "《论语·为政》", "C": "《孟子》", "D": "《中庸》"}, "answer": "A", "src": "一单选·43"}, {"type": "single", "stem": "“大道之行也，天下为公”出自:", "options": {"A": "《礼记·礼运》", "B": "《论语》", "C": "《尚书》", "D": "《诗经》"}, "answer": "A", "src": "一单选·44"}, {"type": "single", "stem": "“两个结合”正式提出于:", "options": {"A": "2017年党的十九大", "B": "2012年党的十八大", "C": "2023年文化传承发展座谈会", "D": "2021年建党百年之际"}, "answer": "D", "src": "一单选·45"}, {"type": "single", "stem": "“第二个结合”是指:", "options": {"A": "马克思主义基本原理同中国具体实际相结合", "B": "马克思主义基本原理同中华优秀传统文化相结合", "C": "科学社会主义同中国具体实践相结合", "D": "外来文化同本土文化简单相加"}, "answer": "B", "src": "一单选·46"}, {"type": "single", "stem": "习近平总书记指出，“第二个结合”是:", "options": {"A": "又一次思想解放", "B": "简单的文化复古", "C": "全盘西化", "D": "中体西用"}, "answer": "A", "src": "一单选·47"}, {"type": "single", "stem": "在新的文化生命体中，马克思主义被称为:", "options": {"A": "文脉", "B": "根脉", "C": "血脉", "D": "魂脉"}, "answer": "D", "src": "一单选·48"}, {"type": "single", "stem": "“实事求是”这一源于《汉书》的考据学成语，经谁的改造成为党的思想路线的核心?", "options": {"A": "毛泽东", "B": "周恩来", "C": "邓小平", "D": "陈独秀"}, "answer": "A", "src": "一单选·49"}, {"type": "single", "stem": "建设中华民族现代文明，必须牢牢守住的两个“脉”是:", "options": {"A": "文脉与血脉", "B": "魂脉与根脉", "C": "史脉与人脉", "D": "国脉与家脉"}, "answer": "B", "src": "一单选·50"}, {"type": "multiple", "stem": "中华文明成为世界上唯一未曾中断的古老文明，其结构性根基包括:", "options": {"A": "多元一体的文明起源", "B": "农耕文明的深厚根基", "C": "汉字与典籍的千年传承", "D": "“大一统”格局的历史演进"}, "answer": "ABCD", "src": "一多选·1"}, {"type": "multiple", "stem": "关于“礼乐秩序”，下列说法正确的有:", "options": {"A": "“礼”的用为“异”，区分差别、明确秩序", "B": "“乐”的用为“同”，调和情感、消除隔阂", "C": "礼乐相济、外塑内化，形成独特的“礼治”传统", "D": "礼乐制度由孔子在春秋时期“制礼作乐”始创"}, "answer": "ABC", "src": "一多选·2"}, {"type": "multiple", "stem": "中华文明的人文精神包含:", "options": {"A": "重人轻神的道德理性", "B": "民本思想与现实关怀", "C": "个体修身与内圣外王", "D": "君权神授思想"}, "answer": "ABC", "src": "一多选·3"}, {"type": "multiple", "stem": "汉字作为表意文字，其三重文明功能包括:", "options": {"A": "跨越时间", "B": "跨越空间", "C": "凝聚认同", "D": "统一语音"}, "answer": "ABC", "src": "一多选·4"}, {"type": "multiple", "stem": "习近平总书记概括的中华文明突出特性包括:", "options": {"A": "连续性", "B": "创新性", "C": "统一性", "D": "包容性", "E": "和平性"}, "answer": "ABCDE", "src": "一多选·5"}, {"type": "multiple", "stem": "中华文明创新性体现在:", "options": {"A": "制度模式的不断自我革新", "B": "思想学说的不断迭代升华", "C": "工程与科学技术的卓越突破", "D": "文字的彻底变革"}, "answer": "ABC", "src": "一多选·6"}, {"type": "multiple", "stem": "中华文明和平性的三个层面包括:", "options": {"A": "以和为贵的价值追求", "B": "协和万邦的天下情怀", "C": "止戈为武的和平智慧", "D": "国强必霸的扩张逻辑"}, "answer": "ABC", "src": "一多选·7"}, {"type": "multiple", "stem": "中华优秀传统文化蕴含的六大精神特质包括:", "options": {"A": "讲仁爱", "B": "重民本", "C": "守诚信", "D": "崇正义", "E": "尚和合", "F": "求大同"}, "answer": "ABCDEF", "src": "一多选·8"}, {"type": "multiple", "stem": "民本思想的三重展开包括:", "options": {"A": "价值层面:民贵君轻", "B": "政治层面:民意即天意", "C": "治理层面:安民富民", "D": "神权层面:君权神授"}, "answer": "ABC", "src": "一多选·9"}, {"type": "multiple", "stem": "中国式现代化的文化形态(新的文化生命体)由哪些文化资源熔铸而成?", "options": {"A": "马克思主义", "B": "中华优秀传统文化", "C": "革命文化", "D": "社会主义先进文化"}, "answer": "ABCD", "src": "一多选·10"}, {"type": "judge", "stem": "“文以载道”这一命题最早出自周敦颐《通书·文辞》。", "answer": "对", "src": "一判断·1", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "中华文明探源工程的“满天星斗”说认为，中华文明起源于中原单中心。", "answer": "错", "src": "一判断·2", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "古代“民本”思想与现代“民主”思想在本质上是相同的。", "answer": "错", "src": "一判断·3", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "汉字是表意文字，其结构逻辑与象形、会意本源一脉相承，跨越时空保持高度稳定。", "answer": "对", "src": "一判断·4", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "科举制打破了门阀士族的垄断，实现了社会的阶层流动。", "answer": "对", "src": "一判断·5", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "“天人合一”意味着人应当消极被动地顺从自然，取消人的主观能动性。", "answer": "错", "src": "一判断·6", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "中国是世界上唯一将“坚持和平发展道路”写入宪法的国家。", "answer": "对", "src": "一判断·7", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "“第二个结合”是指马克思主义基本原理同中华优秀传统文化相结合。", "answer": "对", "src": "一判断·8", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "良渚古城遗址实证了距今五千多年中华大地已经出现早期国家形态。", "answer": "对", "src": "一判断·9", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "坚守文化主体性意味着封闭排外、拒绝吸收人类文明的一切优秀成果。", "answer": "错", "src": "一判断·10", "options": {"A": "正确", "B": "错误"}}, {"type": "essay", "stem": "结合第一章“文以载道”所学，试述中华文明“连续性、创新性、统一性、包容性、和平性”五大突出特性的基本内涵及其内在联系，并谈谈这对坚定文化自信的启示。", "src": "一论述·1"}, {"type": "essay", "stem": "如何理解“第二个结合”是“又一次思想解放”?请结合“马克思主义基本原理同中华优秀传统文化相结合”的内容，论述这一结合如何造就“新的文化生命体”。", "src": "一论述·2"}, {"type": "single", "stem": "“志于道，据于德，依于仁，游于艺”出自哪部典籍（）", "options": {"A": "《中庸》", "B": "《论语·述而》", "C": "《道德经》", "D": "《孟子》"}, "answer": "B", "src": "二单选·1"}, {"type": "single", "stem": "《论语》中“朝闻道，夕死可矣”出自（）", "options": {"A": "《论语·里仁》", "B": "《论语·述而》", "C": "《论语·子路》", "D": "《论语·季氏》"}, "answer": "A", "src": "二单选·2"}, {"type": "single", "stem": "程颢、程颐提出“道之在我之谓德”，这句话揭示（）", "options": {"A": "道是内化品格，德是外在准则", "B": "道是外在准则，德是内化于人品格", "C": "道只存在道家思想，德只属于儒家", "D": "道与德二者没有关联"}, "answer": "B", "src": "二单选·3"}, {"type": "single", "stem": "《道德经》“道生之，德畜之”，在道家视角下，“德”指（）", "options": {"A": "社会法律条文", "B": "万物的自然禀赋，道在万物的承载体现", "C": "个人主观欲望", "D": "国家制度"}, "answer": "B", "src": "二单选·4"}, {"type": "single", "stem": "《中庸》“天命之谓性，率性之谓道，修道之谓教”属于哪一家思想（）", "options": {"A": "道家", "B": "儒家", "C": "法家", "D": "墨家"}, "answer": "B", "src": "二单选·5"}, {"type": "single", "stem": "“志于道”当中“志”的含义是（）", "options": {"A": "记录文字", "B": "心之所向、立志", "C": "志向不可改变", "D": "标志记号"}, "answer": "B", "src": "二单选·6"}, {"type": "single", "stem": "“据于德”的“据”含义是（）", "options": {"A": "占据", "B": "凭据、依托，安身立命根基", "C": "依据书本", "D": "考据考证"}, "answer": "B", "src": "二单选·7"}, {"type": "single", "stem": "《中庸》“万物并育而不相害，道并行而不相悖，小德川流，大德敦化”，其中“大德”比喻（）", "options": {"A": "枝叶繁花", "B": "大树之根，道德根基源头", "C": "江河流水", "D": "世间刑罚"}, "answer": "B", "src": "二单选·8"}, {"type": "single", "stem": "朱熹的身份是（）", "options": {"A": "明代心学开创者", "B": "南宋理学集大成者", "C": "北宋法家代表", "D": "唐代文学家"}, "answer": "B", "src": "二单选·9"}, {"type": "single", "stem": "陆九渊核心思想命题是（）", "options": {"A": "存天理灭人欲", "B": "心即理", "C": "格物致知", "D": "知行合一"}, "answer": "B", "src": "二单选·10"}, {"type": "single", "stem": "促成鹅湖之会的学者是（）", "options": {"A": "朱熹", "B": "陆九渊", "C": "吕祖谦", "D": "王阳明"}, "answer": "C", "src": "二单选·11"}, {"type": "single", "stem": "鹅湖之会举办地点是（）", "options": {"A": "白鹿洞书院", "B": "江西铅山鹅湖寺", "C": "岳麓书院", "D": "嵩阳书院"}, "answer": "B", "src": "二单选·12"}, {"type": "single", "stem": "鹅湖之会上朱熹主张的治学路径是（）", "options": {"A": "先发明人之本心", "B": "泛观博览，而后归之约", "C": "向内顿悟", "D": "发明本心"}, "answer": "B", "src": "二单选·13"}, {"type": "single", "stem": "朱熹邀请陆九渊到哪一处讲学，成就君子之争佳话（）", "options": {"A": "鹅湖寺", "B": "白鹿洞书院", "C": "石鼓书院", "D": "应天书院"}, "answer": "B", "src": "二单选·14"}, {"type": "single", "stem": "朱熹编订哪一部著作成为元明清科举官方教科书（）", "options": {"A": "《朱子语类》", "B": "《四书章句集注》", "C": "《近思录》", "D": "《观书有感》"}, "answer": "B", "src": "二单选·15"}, {"type": "single", "stem": "关于朱熹“存天理，灭人欲”原本本意说法正确的是（）", "options": {"A": "否定人的一切正常情感需求", "B": "克制过度、违背道德的私欲，提升道德修养", "C": "要消灭所有人的欲望", "D": "是明清统治者原生思想"}, "answer": "B", "src": "二单选·16"}, {"type": "single", "stem": "钱学森毅然归国，体现的核心道德内涵是（）", "options": {"A": "追求个人安逸", "B": "明大德，家国担当", "C": "追求学术头衔", "D": "追求财富"}, "answer": "B", "src": "二单选·17"}, {"type": "single", "stem": "价值坐标对于人生的比喻是（）", "options": {"A": "船只的压舱石", "B": "航海的罗盘，确定人生方位参照系", "C": "船桨", "D": "风帆"}, "answer": "B", "src": "二单选·18"}, {"type": "single", "stem": "“不畏浮云遮望眼，自缘身在最高层”这句话强调（）", "options": {"A": "登高望远就可以看到全部风景", "B": "树立正确价值坐标，穿透迷雾看清方向", "C": "只需要追求物质高度", "D": "只要眼光好不需要价值观"}, "answer": "B", "src": "二单选·19"}, {"type": "single", "stem": "“天下兴亡，匹夫有责”体现（）", "options": {"A": "家国情怀", "B": "诚实守信", "C": "谦和好礼", "D": "勤劳勇敢"}, "answer": "A", "src": "二单选·20"}, {"type": "single", "stem": "“先天下之忧而忧，后天下之乐而乐”的作者是（）", "options": {"A": "文天祥", "B": "范仲淹", "C": "林则徐", "D": "岳飞"}, "answer": "B", "src": "二单选·21"}, {"type": "single", "stem": "“人生自古谁无死，留取丹心照汗青”体现（）", "options": {"A": "自强不息奋斗品格", "B": "浩然正气，舍生取义气节", "C": "民本思想", "D": "和合大同"}, "answer": "B", "src": "二单选·22"}, {"type": "single", "stem": "“天行健，君子以自强不息”突出中华民族（）", "options": {"A": "奋斗进取品格", "B": "重诚信", "C": "崇尚仁爱", "D": "追求大同"}, "answer": "A", "src": "二单选·23"}, {"type": "single", "stem": "虎门销烟，是哪位人物的壮举（）", "options": {"A": "范仲淹", "B": "林则徐", "C": "文天祥", "D": "陆游"}, "answer": "B", "src": "二单选·24"}, {"type": "single", "stem": "文化自信被表述为（）的力量", "options": {"A": "最直接最快速", "B": "更基本、更深沉、更持久", "C": "仅存在古代", "D": "只属于精英阶层"}, "answer": "B", "src": "二单选·25"}, {"type": "single", "stem": "中华优秀传统文化对于社会主义核心价值观定位是（）", "options": {"A": "完全对立", "B": "重要涵养源泉、精神命脉", "C": "可以全盘抛弃", "D": "只具备历史考古价值"}, "answer": "B", "src": "二单选·26"}, {"type": "single", "stem": "当代全球化多元思潮激荡背景下新时代青年应当（）", "options": {"A": "全盘接纳外来所有思潮", "B": "坚守文化根脉，树立正确价值坐标", "C": "完全排斥外来文化", "D": "只看网络热搜不思考"}, "answer": "B", "src": "二单选·27"}, {"type": "single", "stem": "Chinamaxxing指的是（）", "options": {"A": "全盘否定中国文化", "B": "极致中国化生活方式体验", "C": "文明冲突理论", "D": "历史终结论"}, "answer": "B", "src": "二单选·28"}, {"type": "single", "stem": "“文明冲突论”提出者是（）", "options": {"A": "马克思", "B": "亨廷顿", "C": "朱熹", "D": "吕祖谦"}, "answer": "B", "src": "二单选·29"}, {"type": "single", "stem": "对待外来文明我们正确态度是（）", "options": {"A": "封闭保守拒绝交流", "B": "交流互鉴，坚守自身文化主体性", "C": "全盘照搬外国价值", "D": "否定本民族全部传统"}, "answer": "B", "src": "二单选·30"}, {"type": "single", "stem": "中华民族精神中，不属于气节风骨的是（）", "options": {"A": "富贵不能淫，贫贱不能移，威武不能屈", "B": "舍生取义", "C": "见利忘义", "D": "宁折不弯坚守道义"}, "answer": "C", "src": "二单选·31"}, {"type": "single", "stem": "下列哪一项不属于中华文脉六大精髓（）", "options": {"A": "讲仁爱", "B": "重民本", "C": "崇尚霸权", "D": "崇正义"}, "answer": "C", "src": "二单选·32"}, {"type": "single", "stem": "下面哪一个案例最能体现文化自信（）", "options": {"A": "盲目崇拜国外一切事物", "B": "《黑神话:悟空》在全球取得优秀销售成绩", "C": "贬低中华传统文化", "D": "认为传统文化完全过时"}, "answer": "B", "src": "二单选·33"}, {"type": "single", "stem": "坚持中国价值意味着（）", "options": {"A": "封闭不和世界交流", "B": "守正创新，兼容并蓄开放包容", "C": "拒绝一切外来优秀成果", "D": "只学习古代，不面向现代"}, "answer": "B", "src": "二单选·34"}, {"type": "single", "stem": "社会主义核心价值观国家层面价值目标是（）", "options": {"A": "自由平等公正法治", "B": "爱国敬业诚信友善", "C": "富强民主文明和谐", "D": "仁爱民本诚信正义"}, "answer": "C", "src": "二单选·35"}, {"type": "single", "stem": "社会主义核心价值观社会层面内容是（）", "options": {"A": "富强民主文明和谐", "B": "自由、平等、公正、法治", "C": "爱国敬业诚信友善", "D": "讲仁爱重民本"}, "answer": "B", "src": "二单选·36"}, {"type": "single", "stem": "社会主义核心价值观公民个人层面是（）", "options": {"A": "富强民主文明和谐", "B": "自由平等公正法治", "C": "爱国、敬业、诚信、友善", "D": "尚和合求大同"}, "answer": "C", "src": "二单选·37"}, {"type": "single", "stem": "社会主义核心价值观是在哪次会议明确提出（）", "options": {"A": "党的十八大", "B": "十九大", "C": "二十大", "D": "十七大"}, "answer": "A", "src": "二单选·38"}, {"type": "single", "stem": "国家层面核心价值观回答的重大问题是（）", "options": {"A": "培育什么样公民", "B": "建设什么样国家", "C": "建设什么样社会", "D": "如何对待外来文化"}, "answer": "B", "src": "二单选·39"}, {"type": "single", "stem": "社会层面核心价值观回答（）", "options": {"A": "建设什么样社会", "B": "建设什么样国家", "C": "培育什么样公民", "D": "如何传承传统文化"}, "answer": "A", "src": "二单选·40"}, {"type": "single", "stem": "公民层面核心价值观回答（）", "options": {"A": "建设什么样国家", "B": "培育什么样公民", "C": "建设什么样社会", "D": "如何实现经济增长"}, "answer": "C", "src": "二单选·41"}, {"type": "single", "stem": "总书记指出:“核心价值观，其实就是一种德，既是个人的德，也是一种大德，就是（）的德、社会的德。”", "options": {"A": "家庭", "B": "国家", "C": "个人", "D": "集体"}, "answer": "B", "src": "二单选·42"}, {"type": "single", "stem": "马克思名言“理论一经掌握群众，也会变成物质力量”出自（）", "options": {"A": "《《黑格尔法哲学批判》导言》", "B": "《资本论》", "C": "《共产党宣言》", "D": "《德意志意识形态》"}, "answer": "A", "src": "二单选·43"}, {"type": "single", "stem": "校园当中，“道”对应追求真理，那么“德”对应（）", "options": {"A": "追求高分不择手段", "B": "恪守学术诚信，拒绝抄袭造假", "C": "考试作弊", "D": "剽窃同学作业"}, "answer": "B", "src": "二单选·44"}, {"type": "single", "stem": "志愿服务行动主要生动践行核心价值观中哪两个词（）", "options": {"A": "爱国、敬业", "B": "友善、和谐", "C": "自由、法治", "D": "富强、民主"}, "answer": "B", "src": "二单选·45"}, {"type": "single", "stem": "青年价值取向对社会的影响，说法正确的是（）", "options": {"A": "青年价值取向与未来社会价值无关", "B": "青年价值取向决定未来整个社会的价值取向", "C": "只有中年人才决定社会价值", "D": "价值观只受国家政策决定，个人不起作用"}, "answer": "B", "src": "二单选·46"}, {"type": "single", "stem": "社会主义核心价值观先进性集中体现在（）", "options": {"A": "完全照搬西方价值理念", "B": "是社会主义坚持追求的价值理念", "C": "全部复制古代封建礼教", "D": "仅服务经济发展，没有道德内涵"}, "answer": "B", "src": "二单选·47"}, {"type": "single", "stem": "下列不属于公民层面价值规范的是（）", "options": {"A": "爱国", "B": "诚信", "C": "公正", "D": "友善"}, "answer": "C", "src": "二单选·48"}, {"type": "single", "stem": "下列属于社会层面价值取向的选项（）", "options": {"A": "民主", "B": "平等", "C": "敬业", "D": "富强"}, "answer": "B", "src": "二单选·49"}, {"type": "single", "stem": "下面说法正确的是（）", "options": {"A": "核心价值观只要求国家遵守，普通人不用践行", "B": "核心价值观把个人私德与国家社会大德融为一体", "C": "核心价值观与中华传统文化毫无关系", "D": "核心价值观仅仅是口号，不能指导现实行动"}, "answer": "B", "src": "二单选·50"}, {"type": "multiple", "stem": "孔子“志于道，据于德，依于仁，游于艺”修养纲领包含哪些维度（）", "options": {"A": "树立理想追求(志于道)", "B": "涵养品德操守(据于德)", "C": "关爱他人(依于仁)", "D": "精通六艺技艺(游于艺)"}, "answer": "ABCD", "src": "二多选·1"}, {"type": "multiple", "stem": "朱熹与陆九渊鹅湖之会，下面说法正确的有（）", "options": {"A": "朱熹主张向外格物致知，泛观博览", "B": "陆九渊主张向内发明本心，先立本心再博览", "C": "辩论最终没有达成统一共识", "D": "彰显了宋代和而不同学术精神"}, "answer": "ABCD", "src": "二多选·2"}, {"type": "multiple", "stem": "根据《中庸》“大德敦化，小德川流”，理解正确的是（）", "options": {"A": "大德如同树根，是道德根基源头", "B": "小德如同枝叶，是德行具体实践流露", "C": "大德为体，小德为用，体用合一", "D": "大德和小德完全割裂，互不关联"}, "answer": "ABC", "src": "二多选·3"}, {"type": "multiple", "stem": "中华文脉六大精髓包含（）", "options": {"A": "讲仁爱、重民本", "B": "守诚信、崇正义", "C": "尚和合、求大同", "D": "重功利、尚霸权"}, "answer": "ABC", "src": "二多选·4"}, {"type": "multiple", "stem": "属于中华民族精神脊梁的价值与人物对应正确的有（）", "options": {"A": "家国情怀林则徐", "B": "担当精神范仲淹", "C": "浩然正气文天祥", "D": "享乐主义各类隐士"}, "answer": "ABC", "src": "二多选·5"}, {"type": "multiple", "stem": "对于文化理解正确的选项（）", "options": {"A": "中华优秀传统文化是民族精神命脉", "B": "文化自信是更基本更深沉更持久力量", "C": "坚持中国价值要开放包容，和世界文明互鉴", "D": "坚持中国价值等于闭关锁国，拒绝外来文化"}, "answer": "ABC", "src": "二多选·6"}, {"type": "multiple", "stem": "社会主义核心价值观国家层面内容包含（）", "options": {"A": "富强", "B": "民主", "C": "文明", "D": "和谐"}, "answer": "ABCD", "src": "二多选·7"}, {"type": "multiple", "stem": "社会主义核心价值观社会层面包含（）", "options": {"A": "自由", "B": "平等", "C": "公正", "D": "法治"}, "answer": "ABCD", "src": "二多选·8"}, {"type": "multiple", "stem": "社会主义核心价值观公民个人层面有（）", "options": {"A": "爱国", "B": "敬业", "C": "诚信", "D": "友善"}, "answer": "ABCD", "src": "二多选·9"}, {"type": "multiple", "stem": "关于社会主义核心价值观说法正确的是（）", "options": {"A": "扎根中华优秀传统文化沃土", "B": "将个人私德与国家、社会大德融为一体", "C": "回答建设什么样国家、社会、培育什么样公民", "D": "体现社会主义本质属性"}, "answer": "ABCD", "src": "二多选·10"}, {"type": "judge", "stem": "道家思想中，道是万物生成总根源，是形而上宇宙法则（）", "answer": "对", "src": "二判断·1", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "“据于德”意思是只需要学习书本知识就自然拥有德行（）", "answer": "错", "src": "二判断·2", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "朱熹邀请论敌陆九渊赴白鹿洞讲学，体现君子和而不同（）", "answer": "对", "src": "二判断·3", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "“存天理，灭人欲”本意是消灭人全部生理欲望（）", "answer": "错", "src": "二判断·4", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "价值坐标如同人生罗盘，缺失价值坐标容易在时代浪潮迷失（）", "answer": "对", "src": "二判断·5", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "文化自信仅仅是对古代文物的自信，不包含当代价值自信（）", "answer": "错", "src": "二判断·6", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "面对多元思潮冲击，青年要坚守文化根脉树立正确价值坐标（）", "answer": "对", "src": "二判断·7", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "社会主义核心价值观24字分为国家、社会、公民三个层面（）", "answer": "对", "src": "二判断·8", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "学术诚信，属于校园当中践行社会主义核心价值观的德的体现（）", "answer": "对", "src": "二判断·9", "options": {"A": "正确", "B": "错误"}}, {"type": "judge", "stem": "社会主义核心价值观只是国家层面宏大口号，普通青年不需要落实到日常行动（）", "answer": "错", "src": "二判断·10", "options": {"A": "正确", "B": "错误"}}, {"type": "essay", "stem": "请结合孔子“志于道，据于德”，对比朱熹理学与陆九渊心学思想分歧，联系现实谈谈新时代青年如何理解“志于道(仰望理想)、据于德(躬身践行)”。(要求:结合课程知识点，理论联系学习生活实际)", "src": "二论述·1"}, {"type": "essay", "stem": "社会主义核心价值观扎根中华优秀传统文化，是当代中国的价值遵循。请结合中华传统美德、文化自信以及青年身份，谈谈新时代大学生为什么要树立正确价值坐标，在日常生活中如何践行社会主义核心价值观。", "src": "二论述·2"}];
+
+/* ===== 课程切换 ===== */
+const COURSES={
+  '1':{name:'思政Ⅰ',full:'大学思政课Ⅰ',bank:BANK1},
+  '2':{name:'思政2',full:'大学思政课II',bank:BANK2}
+};
+let COURSE='1';
+let QUESTION_BANK=BANK1;
+function SK(){ return COURSE==='1'?'sizheng_':'sizheng2_'; }
+function setCourse(c){
+  if(!COURSES[c]) return;
+  COURSE=c; QUESTION_BANK=COURSES[c].bank;
+  try{ localStorage.setItem('sizheng_course',c); }catch(e){}
+  WRONG=loadWrong(); STAT_RECORDED={}; ANSWERED={}; CONFIRMED={};
+  try{ renderWrongList(); renderProgress(); renderStats(); }catch(e){}
+  refreshBankInfo();
+  try{
+    const sub=document.querySelector('#homePage .sub');
+    if(sub) sub.textContent = COURSES[c].name+' · 单选→多选→判断 顺序出卷 · 自动判分';
+  }catch(e){}
+}
+function refreshBankInfo(){
+  document.getElementById('bankCount').textContent=QUESTION_BANK.length;
+  const c={}; QUESTION_BANK.forEach(q=>c[q.type]=(c[q.type]||0)+1);
+  document.getElementById('bankDetail').textContent=`单选${c.single||0} 多选${c.multiple||0} 判断${c.judge||0} 论述${c.essay||0}`;
+  const el=document.getElementById('setCount'); if(el) el.max=QUESTION_BANK.length;
+  document.querySelectorAll('.course-tab').forEach(t=>t.classList.toggle('on', t.dataset.c===COURSE));
+}
+document.getElementById('bankCount');
+
+/* ============ 以下为系统逻辑，一般无需修改 ============ */
+const TYPE_NAME = { single:"单选题", multiple:"多选题", judge:"判断题", blank:"填空/简答", essay:"论述题" };
+let examQuestions = [], curIdx = 0, userAnswers = [], timerId = null, remainSec = 0;
+let wrongOnly = false;
+
+refreshBankInfo();
+
+// 题型标签切换
+document.querySelectorAll('#typeTags .type-tag').forEach(tag=>{
+  tag.onclick = ()=> tag.classList.toggle('on');
+});
+
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+
+/* ===== 模式 & 错题本 ===== */
+let MODE='exam', SRC='all', INSTANT=true;
+let ANSWERED={};   // 记录已判定过的题，避免重渲染时反复判错
+let WRONG = loadWrong(); // course-scoped
+
+function loadWrong(){ try{ return JSON.parse(localStorage.getItem(SK()+'wrong')||'{}'); }catch(e){ return {}; } }
+function saveWrong(){ try{ localStorage.setItem(SK()+'wrong', JSON.stringify(WRONG)); }catch(e){} }
+function qKey(q){ return (q.type||'')+'|'+(q.stem||'').replace(/\s+/g,'').slice(0,60); }
+
+function addWrong(q){
+  const k=qKey(q);
+  if(!WRONG[k]) WRONG[k]={q:{type:q.type,stem:q.stem,options:q.options,answer:q.answer,explain:q.explain},streak:0,wrong:0};
+  WRONG[k].wrong++; WRONG[k].streak=0; saveWrong();
+}
+
+function delWrong(q){ const k=qKey(q); delete WRONG[k]; saveWrong(); if(typeof renderWrongList==='function'){ try{renderWrongList();}catch(e){} } }
+function hitWrong(q){ const k=qKey(q); if(WRONG[k]){ WRONG[k].streak=(WRONG[k].streak||0)+1; if(WRONG[k].streak>=2){ delete WRONG[k]; } saveWrong(); } }
+function wrongListArr(){ return Object.values(WRONG).sort((a,b)=>(b.wrong||0)-(a.wrong||0)); }
+
+
+/* ===== 刷题进度统计（沿用旧版 sizheng_seen，覆盖同名文件不丢数据） ===== */
+const PROG_ORDER=['single','multiple','judge','essay'];
+const PROG_NAME={single:'单选',multiple:'多选',judge:'判断',essay:'论述'};
+
+function getSeen(){
+  try{ return new Set(JSON.parse(localStorage.getItem(SK()+'seen')||'[]')); }
+  catch(e){ return new Set(); }
+}
+function progStat(){
+  const seen=getSeen();
+  const seenQs=QUESTION_BANK.filter(q=>seen.has(qKey(q)));
+  const by={},dn={};
+  QUESTION_BANK.forEach(q=>by[q.type]=(by[q.type]||0)+1);
+  seenQs.forEach(q=>dn[q.type]=(dn[q.type]||0)+1);
+  return {total:QUESTION_BANK.length, done:seenQs.length, rest:QUESTION_BANK.length-seenQs.length, by, dn};
+}
+function renderProgress(){
+  const s=progStat();
+  const pct=s.total?Math.round(s.done/s.total*100):0;
+  document.getElementById('progPct').textContent=pct+'%';
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progDone').textContent=s.done;
+  document.getElementById('progRest').textContent=s.rest;
+  document.getElementById('progTotal').textContent=s.total;
+  document.getElementById('progTypes').innerHTML=PROG_ORDER.filter(t=>s.by[t]).map(t=>
+    `<span class="pt${s.dn[t]===s.by[t]?' full':''}">${PROG_NAME[t]} <b>${s.dn[t]||0}</b>/${s.by[t]}</span>`).join('');
+  return s;
+}
+function resetProgress(){
+  if(!confirm('确定清空「已刷/没做过」的进度记录吗？\n错题本不会受影响。')) return;
+  try{ localStorage.removeItem(SK()+'seen'); }catch(e){}
+  renderProgress();
+}
+
+
+/* ===== 答题统计（新键 sizheng_stats；旧 seen/wrong 键不变） ===== */
+const STAT_TYPES=['single','multiple','judge','blank'];
+function STAT_KEY(){ return SK()+'stats'; }
+let STAT_RECORDED={};   // 本场已计过数的题，防重渲染重复计数
+
+function loadStats(){
+  const blank={total:0,by:{}};
+  try{
+    const o=JSON.parse(localStorage.getItem(STAT_KEY())||'null');
+    if(!o||typeof o!=='object') return blank;
+    blank.total=Number(o.total)||0;
+    STAT_TYPES.forEach(t=>{ const b=(o.by&&o.by[t])||{}; blank.by[t]={r:Number(b.r)||0,w:Number(b.w)||0}; });
+  }catch(e){}
+  return blank;
+}
+function saveStats(s){ try{ localStorage.setItem(STAT_KEY(),JSON.stringify(s)); }catch(e){} }
+function recordAnswer(q,correct,i){
+  if(!q || q.type==='essay') return;
+  const key=(i===undefined?'g'+Date.now()+Math.random():'i'+i);
+  if(STAT_RECORDED[key]) return;
+  STAT_RECORDED[key]=true;
+  const s=loadStats();
+  s.total++;
+  if(!s.by[q.type]) s.by[q.type]={r:0,w:0};
+  if(correct) s.by[q.type].r++; else s.by[q.type].w++;
+  saveStats(s);
+}
+function unrecord(i){ delete STAT_RECORDED['i'+i]; }
+function statRate(r,w){
+  const n=r+w;
+  return n? Math.round(r/n*100) : null;
+}
+function renderStats(){
+  const s=loadStats();
+  document.getElementById('statTotal').textContent='累计 '+s.total+' 次作答';
+  const ov=document.getElementById('statOverall');
+  let allR=0,allN=0;
+  STAT_TYPES.forEach(t=>{ const b=s.by[t]||{r:0,w:0}; allR+=b.r; allN+=b.r+b.w; });
+  ov.textContent = allN? `总正确率 ${Math.round(allR/allN*100)}%（答对 ${allR} / ${allN}）` : '还没开始答题';
+  const box=document.getElementById('statTypes');
+  const rows=STAT_TYPES.filter(t=>{const b=s.by[t]||{r:0,w:0};return (b.r+b.w)>0;});
+  if(rows.length===0){ box.innerHTML='<div class="st-empty">做几道题后，这里会按题型显示正确率</div>'; return; }
+  box.innerHTML=rows.map(t=>{
+    const b=s.by[t], n=b.r+b.w, pct=Math.round(b.r/n*100);
+    const color=pct>=85?'#16a34a':pct>=60?'#2563eb':'#f59e0b';
+    return `<div class="st-row"><span class="st-name">${PROG_NAME[t]||t}</span>
+      <span class="st-bar"><span class="st-fill" style="width:${pct}%;background:${color};"></span></span>
+      <span class="st-num">${pct}% (${b.r}/${n})</span></div>`;
+  }).join('');
+}
+function resetStats(){
+  if(!confirm('确定清空累计答题统计吗？\n刷题进度与错题本不受影响。')) return;
+  try{ localStorage.removeItem(STAT_KEY()); }catch(e){}
+  STAT_RECORDED={};
+  renderStats();
+}
+
+/* ===== 多选确认作答（仅练习模式） ===== */
+let CONFIRMED={};
+function confirmMulti(){
+  const i=curIdx, q=examQuestions[i];
+  if(!q||q.type!=='multiple') return;
+  CONFIRMED[i]=true;
+  document.getElementById('confirmWrap').classList.add('hidden');
+  checkInstant(i);
+}
+
+function renderWrongList(){
+  const box=document.getElementById('wrongList'); if(!box) return;
+  const arr=wrongListArr();
+  document.getElementById('wrongStat').textContent = arr.length+' 题';
+  if(arr.length===0){ box.innerHTML='<p style="font-size:12px;color:#9ca3af;">空的。错题会在这里自动收集。</p>'; return; }
+  box.innerHTML = arr.slice(0,30).map(o=>{
+    const q=o.q; let atxt='';
+    if(q.options){ atxt = String(q.answer).split('').map(c=>c+'.'+q.options[c]).join('；'); }
+    else atxt = (q.answer==='T'||q.answer==='true'||q.answer==='对')?'对':'错';
+    return `<div class="wrong-item">
+      <div class="wi-stem">${q.stem.length>58?q.stem.slice(0,58)+'…':q.stem}</div>
+      <div class="wi-ans">正确答案：${atxt}</div>
+      <div class="wi-meta">错 ${o.wrong||0} 次 · 连对 ${o.streak||0}/2 ${o.explain?'· 有解析':''}</div>
+    </div>`;
+  }).join('') + (arr.length>30?`<p style="font-size:12px;color:#9ca3af;margin-top:8px;">仅显示前30题，共${arr.length}题</p>`:'');
+}
+
+function clearWrong(){ if(confirm('确定清空错题本？')){ WRONG={}; saveWrong(); renderWrongList(); } }
+function exportWrong(){
+  const arr=wrongListArr();
+  if(arr.length===0){ alert('错题本是空的'); return; }
+  let txt='我的错题本（'+(COURSES[COURSE]?COURSES[COURSE].name:'')+'）\n\n';
+  arr.forEach((o,i)=>{
+    const q=o.q; let atxt='';
+    if(q.options){ atxt=String(q.answer).split('').map(c=>c+'.'+q.options[c]).join('  '); }
+    else atxt=(q.answer==='T'||q.answer==='true'||q.answer==='对')?'对':'错';
+    txt+=`${i+1}. [${({single:'单选',multiple:'多选',judge:'判断',essay:'论述',blank:'填空'})[q.type]||q.type}] ${q.stem}\n`;
+    if(q.options){ Object.keys(q.options).sort().forEach(k=>{ txt+=`   ${k}. ${q.options[k]}\n`; }); }
+    txt+=`   正确答案：${atxt}\n   错${o.wrong||0}次\n\n`;
+  });
+  const b=new Blob([txt],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b);
+  a.download='我的错题本_'+(COURSES[COURSE]?COURSES[COURSE].name:'')+'.txt'; a.click();
+}
+
+document.addEventListener('click',e=>{
+  if(!document.getElementById('homePage') || document.getElementById('homePage').classList.contains('hidden')) return;
+  const m=e.target.closest('.mode-tag'); if(m){ document.querySelectorAll('#modeTags .mode-tag').forEach(x=>x.classList.remove('on')); m.classList.add('on'); MODE=m.dataset.m;
+    document.getElementById('setMinutes').disabled = (MODE==='practice');
+    if(MODE==='practice') document.getElementById('setMinutes').value=0;
+    return; }
+  const s2=e.target.closest('.src-tag'); if(s2){ document.querySelectorAll('#srcTags .src-tag').forEach(x=>x.classList.remove('on')); s2.classList.add('on'); SRC=s2.dataset.s; }
+});
+document.addEventListener('change',e=>{ if(e.target.id==='setInstant') INSTANT=e.target.checked; });
+
+function startExam(){
+  const count = Math.max(1, parseInt(document.getElementById('setCount').value)||10);
+  const minutes = parseInt(document.getElementById('setMinutes').value)||0;
+  const types = [...document.querySelectorAll('#typeTags .type-tag.on')].map(t=>t.dataset.t);
+  ANSWERED={}; CONFIRMED={}; STAT_RECORDED={};
+  const ORDER = ['single','multiple','judge','essay'];
+  const activeTypes = ORDER.filter(t=> types.includes(t));   // 固定题型顺序
+  let pool = QUESTION_BANK.filter(q=> types.includes(q.type));
+  if(SRC==='wrong'){
+    const ws=new Set(Object.values(WRONG).map(o=>qKey(o.q)));
+    const wp=pool.filter(q=>ws.has(qKey(q)));
+    if(wp.length===0){ alert('错题本里没有这些题型的题。\n先去练几轮，错题会自动收进来。'); return; }
+    pool=wp;
+  } else if(SRC==='unseen'){
+    const done=new Set(JSON.parse(localStorage.getItem(SK()+'seen')||'[]'));
+    const up=pool.filter(q=>!done.has(qKey(q)));
+    if(up.length===0){ alert('这些题型的题都做过了，切回「全题库随机」继续刷。'); return; }
+    pool=up;
+  }
+  if(pool.length===0){ alert('所选题型下没有题目，请调整题型范围'); return; }
+  const byType = {};
+  activeTypes.forEach(t=> byType[t] = shuffle(pool.filter(q=>q.type===t)));
+  const totalInBank = activeTypes.reduce((s,t)=> s+byType[t].length, 0);
+  // 按各题型在题库中的占比分配抽题数，勾选题型每种至少1题
+  const alloc = {};
+  activeTypes.forEach(t=> alloc[t] = (count>=activeTypes.length ? 1 : 0));
+  let left = count - activeTypes.reduce((s,t)=> s+alloc[t], 0);
+  const raw = {};
+  activeTypes.forEach(t=> raw[t] = Math.max(0,left) * byType[t].length / totalInBank);
+  activeTypes.forEach(t=> alloc[t] += Math.floor(raw[t]));
+  // 小数部分大者优先补齐
+  const frac = activeTypes.map(t=>[t, raw[t]-Math.floor(raw[t])]).sort((a,b)=>b[1]-a[1]);
+  let rem = count - activeTypes.reduce((s,t)=> s+alloc[t], 0);
+  for(let k=0; rem>0 && frac.length; k++){
+    const t = frac[k%frac.length][0];
+    if(alloc[t] < byType[t].length){ alloc[t]++; rem--; }
+    if(k>frac.length*4) break;
+  }
+  // 某种题型池不够时，用其余有剩余的题型补足
+  let guard=0;
+  while(rem>0 && guard++<1000){
+    let moved=false;
+    for(const t of activeTypes){
+      if(rem<=0) break;
+      if(alloc[t] < byType[t].length){ alloc[t]++; rem--; moved=true; }
+    }
+    if(!moved) break;
+  }
+  activeTypes.forEach(t=> alloc[t]=Math.min(alloc[t], byType[t].length));
+  let picked=[];
+  activeTypes.forEach(t=> picked = picked.concat(byType[t].slice(0, alloc[t])));
+  examQuestions = picked.map(q=>{
+    let opts = q.options;
+    // 选择题打乱选项顺序（仅模拟考模式）
+    if(q.options && (q.type==='single'||q.type==='multiple') && MODE!=='practice'){
+      const keys = shuffle(Object.keys(q.options));
+      const newOpts={}; const map={};
+      keys.forEach((k,i)=>{ const nk=String.fromCharCode(65+i); newOpts[nk]=q.options[k]; map[k]=nk; });
+      const newAns = q.answer.split('').map(c=>map[c]).sort().join('');
+      opts=newOpts;
+      return {...q, options:opts, answer:newAns};
+    }
+    return {...q};
+  });
+  userAnswers = examQuestions.map(()=> ({ single:null, multiple:[], judge:null, blank:'' }) );
+  try{
+    const seen=new Set(JSON.parse(localStorage.getItem(SK()+'seen')||'[]'));
+    examQuestions.forEach(q=>seen.add(qKey(q)));
+    localStorage.setItem(SK()+'seen', JSON.stringify([...seen].slice(-2000)));
+  }catch(e){}
+  curIdx = 0;
+  document.getElementById('homePage').classList.add('hidden');
+  document.getElementById('resultPage').classList.add('hidden');
+  document.getElementById('examPage').classList.remove('hidden');
+  remainSec = minutes*60;
+  startTimer();
+  renderQ();
+}
+
+function startTimer(){
+  if(timerId) clearInterval(timerId);
+  const t=document.getElementById('timer');
+  if(remainSec<=0){ t.textContent='不限时'; return; }
+  const tick=()=>{
+    const m=String(Math.floor(remainSec/60)).padStart(2,'0');
+    const s=String(remainSec%60).padStart(2,'0');
+    t.textContent=`${m}:${s}`;
+    if(remainSec<=0){ clearInterval(timerId); alert('时间到，自动交卷'); submitExam(); }
+    remainSec--;
+  };
+  tick(); timerId=setInterval(tick,1000);
+}
+
+function checkInstant(i,evt){
+  const q=examQuestions[i], ua=userAnswers[i], box=document.getElementById('instFeedback');
+  if(!box) return;
+  if(MODE!=='practice' || q.type==='essay'){ box.innerHTML=''; return; }
+  const A=ANSWERED[i];
+  if(q.type==='single'||q.type==='judge'){
+    if(ua.single===null){ box.innerHTML=''; return; }
+    const correct = (ua.single===q.answer);
+    if(MODE==='practice') recordAnswer(q,correct,i);
+    if(correct){ hitWrong(q); box.innerHTML='<div class="fb ok">\u2713 \u56de\u7b54\u6b63\u786e</div>'+ansText(q); }
+    else { addWrong(q,ua); box.innerHTML='<div class="fb no">\u2717 \u56de\u7b54\u9519\u8bef</div>'+ansText(q); }
+  } else if(q.type==='multiple'){
+    const sel=(ua.multiple||[]).slice().sort();
+    const ans=q.answer.split('').sort();
+    const boxC=document.getElementById('confirmWrap');
+    if(MODE==='practice' && !CONFIRMED[i]){
+      // 未点「确认作答」前：随便勾、随便改，绝不判错、不入错题本、不计数
+      if(boxC) boxC.classList.remove('hidden');
+      box.innerHTML = sel.length
+        ? `<div class="fb warn">\u25cb \u5df2\u9009 ${sel.length} \u9879\uff0c\u52fe\u5b8c\u540e\u70b9\u4e0a\u65b9\u201c\u786e\u8ba4\u4f5c\u7b54\u201d</div>`
+        : '';
+      ANSWERED[i]=''; updateSheet(); return;
+    }
+    if(boxC) boxC.classList.add('hidden');
+    if(A && sel.join('')!==ans.join('')){ ANSWERED[i]=''; delWrong(q); renderQ(); return; }
+    if(sel.length===0){ box.innerHTML=''; return; }
+    const correct = sel.join('')===ans.join('');
+    if(MODE==='practice'){
+      ANSWERED[i]='done';
+      recordAnswer(q,correct,i);
+    } else {
+      recordAnswer(q,correct,i);
+    }
+    if(correct){ hitWrong(q); box.innerHTML='<div class="fb ok">\u2713 \u56de\u7b54\u6b63\u786e</div>'+ansText(q); }
+    else { addWrong(q,ua); box.innerHTML='<div class="fb no">\u2717 \u56de\u7b54\u9519\u8bef</div>'+ansText(q); }
+  } else if(q.type==='blank'){
+    const v=(ua.blank||'').trim();
+    if(!v){ box.innerHTML=''; return; }
+    const arr=Array.isArray(q.answer)?q.answer:[q.answer];
+    const okb=arr.some(a=>v.toLowerCase()===a.toLowerCase());
+    if(MODE==='practice') recordAnswer(q,okb,i);
+    if(okb){ hitWrong(q); box.innerHTML='<div class="fb ok">\u2713 \u56de\u7b54\u6b63\u786e</div>'+ansText(q); }
+    else { addWrong(q,ua); box.innerHTML='<div class="fb no">\u2717 \u56de\u7b54\u9519\u8bef</div>'+ansText(q); }
+  }
+  updateSheet();
+}
+
+function ansText(q){
+  const L={single:'单选',multiple:'多选',judge:'判断',essay:'论述'}[q.type];
+  let s='<div class="fb-ans"><b>正确答案：</b>'+dispAnswer(q, q.answer)+'</div>';
+  if(q.explain) s+='<div class="fb-exp">解析：'+q.explain+'</div>';
+  return s;
+}
+
+function tById(id){ return document.getElementById(id); }
+
+function renderQ(){
+  if(typeof ANSWERED==='undefined') return;
+  const q=examQuestions[curIdx], ua=userAnswers[curIdx];
+  tById('progress').textContent=`${curIdx+1} / ${examQuestions.length}`;
+  document.getElementById('qNum').textContent=`第${curIdx+1}题`;
+  document.getElementById('qType').textContent=TYPE_NAME[q.type];
+  document.getElementById('qStem').textContent=q.stem;
+  const area=document.getElementById('answerArea');
+  area.innerHTML='';
+  document.getElementById('confirmWrap').classList.add('hidden');
+  if(MODE==='practice' && q.type==='multiple' && !CONFIRMED[curIdx]) document.getElementById('confirmWrap').classList.remove('hidden');
+
+  if(q.type==='single'||q.type==='judge'){
+    let opts = q.type==='judge' ? {A:'对',B:'错'} : q.options;
+    const div=document.createElement('div'); div.className='options';
+    Object.keys(opts).forEach(k=>{
+      const selected = (q.type==='judge' ? (ua.single===(k==='A'?'对':'错')) : (ua.single===k));
+      const o=document.createElement('div'); o.className='opt'+(selected?' selected':'');
+      o.innerHTML=`<span class="key">${k}</span><span>${opts[k]}</span>`;
+      o.onclick=(e)=>{ userAnswers[curIdx].single = (q.type==='judge'?(k==='A'?'对':'错'):k); renderQ(); };
+      div.appendChild(o);
+    });
+    area.appendChild(div);
+  } else if(q.type==='multiple'){
+    const div=document.createElement('div'); div.className='options';
+    Object.keys(q.options).forEach(k=>{
+      const selected=ua.multiple.includes(k);
+      const o=document.createElement('div'); o.className='opt'+(selected?' selected':'');
+      o.innerHTML=`<span class="key">${k}</span><span>${q.options[k]}</span>`;
+      o.onclick=()=>{
+        const arr=userAnswers[curIdx].multiple;
+        const i=arr.indexOf(k);
+        if(ANSWERED[curIdx] && MODE==='practice'){
+          // 已判定过：点任意选项即回到「未确认」状态，可自由改选
+          ANSWERED[curIdx]=''; CONFIRMED[curIdx]=false; unrecord(curIdx);
+          if(i>=0) arr.splice(i,1); else { arr.push(k); arr.sort(); }
+          renderQ(); return;
+        }
+        if(i>=0) arr.splice(i,1); else arr.push(k);
+        arr.sort(); renderQ();
+      };
+      div.appendChild(o);
+    });
+    area.appendChild(div);
+  } else if(q.type==='blank'||q.type==='essay'){
+    const inp=document.createElement('textarea');
+    inp.className='blank-input'; inp.rows=(q.type==='essay'?5:2);
+    inp.placeholder=(q.type==='essay'?'本题为主观题，不计入自动判分，可写下要点自我核对':'请输入答案');
+    inp.value=ua.blank;
+    inp.oninput=()=>{ userAnswers[curIdx].blank=inp.value; updateSheet(); };
+    area.appendChild(inp);
+  }
+
+  document.getElementById('nextBtn').textContent = curIdx===examQuestions.length-1 ? '完成' : '下一题';
+  renderSheet();
+}
+
+function prevQ(){ if(curIdx>0){ curIdx--; renderQ(); } }
+function nextQ(){ if(curIdx<examQuestions.length-1){ curIdx++; renderQ(); } else { submitExam(); } }
+
+function renderSheet(){
+  const grid=document.getElementById('sheetGrid'); grid.innerHTML='';
+  examQuestions.forEach((q,i)=>{
+    const c=document.createElement('div'); c.className='sheet-cell';
+    c.textContent=i+1;
+    if(isAnswered(i)) c.classList.add('answered');
+    if(i===curIdx) c.classList.add('current');
+    c.onclick=()=>{ curIdx=i; renderQ(); };
+    grid.appendChild(c);
+  });
+  updateSheet();
+  checkInstant(curIdx);
+}
+function updateSheet(){
+  const cells=document.querySelectorAll('.sheet-cell');
+  let n=0;
+  cells.forEach((c,i)=>{ c.classList.toggle('answered', isAnswered(i)); if(isAnswered(i)) n++; });
+  document.getElementById('answeredCount').textContent=`已答 ${n} 题`;
+}
+function isAnswered(i){
+  const ua=userAnswers[i], t=examQuestions[i].type;
+  if(t==='multiple') return ua.multiple.length>0;
+  if(t==='blank'||t==='essay') return (ua.blank||'').trim().length>0;
+  return !!ua.single;
+}
+
+function submitExam(){
+  const un=examQuestions.length - userAnswers.filter((ua,i)=>isAnswered(i)).length;
+  if(un>0 && !confirm(`还有 ${un} 题未作答，确定交卷吗？`)) return;
+  if(timerId) clearInterval(timerId);
+  gradeExam();
+  document.getElementById('examPage').classList.add('hidden');
+  document.getElementById('resultPage').classList.remove('hidden');
+  window.scrollTo(0,0);
+}
+
+/* 把答案字母转成「字母. 选项文字」，判断题转成「对/错」文字 */
+function dispAnswer(q, val){
+  if(!val || val==='(未答)') return '(未答)';
+  if(q.type==='judge') return val==='对' ? '对（正确）' : val==='错' ? '错（错误）' : val;
+  if(q.type==='single'||q.type==='multiple'){
+    return [...val].map(k=> `${k}. ${(q.options&&q.options[k])||k}`).join('； ');
+  }
+  return val;
+}
+
+function gradeExam(){
+  const scored = examQuestions.filter(q=>q.type!=='essay');
+  const per = scored.length ? 100/scored.length : 0;
+  let got=0;
+  const review=[];
+  examQuestions.forEach((q,i)=>{
+    const ua=userAnswers[i];
+    if(q.type==='essay'){
+      review.push({q, yourDisp:(ua.blank||'').trim()||'(未作答)', correct:null, subjective:true});
+      return;
+    }
+    let correct=false, yourDisp='', rightDisp='';
+    if(q.type==='single'||q.type==='judge'){
+      correct = ua.single===q.answer;
+      yourDisp = dispAnswer(q, ua.single);
+      rightDisp = dispAnswer(q, q.answer);
+    } else if(q.type==='multiple'){
+      const a=(ua.multiple||[]).join('');
+      correct = a===q.answer;
+      yourDisp = dispAnswer(q, a);
+      rightDisp = dispAnswer(q, q.answer);
+    } else if(q.type==='blank'){
+      const val=(ua.blank||'').trim();
+      const ansArr=Array.isArray(q.answer)?q.answer:[q.answer];
+      correct = ansArr.some(a=> val.toLowerCase()===a.toLowerCase());
+      yourDisp = val || '(未答)';
+      rightDisp = ansArr[0];
+    }
+    if(correct) got+=per;
+    if(MODE!=='practice') recordAnswer(q,correct,i);
+    review.push({q, yourDisp, rightDisp, correct});
+  });
+  // 同步错题本
+  try{
+    examQuestions.forEach((q,i)=>{
+      if(q.type==='essay') return;
+      const ua=userAnswers[i]; let ok=false;
+      if(q.type==='single'||q.type==='judge') ok=ua.single===q.answer;
+      else if(q.type==='multiple') ok=(ua.multiple||[]).join('')===q.answer;
+      else if(q.type==='blank'){ const v=(ua.blank||'').trim(); const a=Array.isArray(q.answer)?q.answer:[q.answer]; ok=a.some(x=>x.toLowerCase()===v.toLowerCase()); }
+      if(ok) hitWrong(q); else addWrong(q);
+    });
+  }catch(e){}
+  const score=Math.round(got);
+  document.getElementById('scoreNum').textContent=score;
+  document.getElementById('scoreTotal').textContent='100';
+  const rightN = review.filter(r=>r.correct===true).length;
+  const subN = examQuestions.length - scored.length;
+  let desc = scored.length===0 ? '本次全为论述题，不计分，可对照自己的作答自评'
+    : (score>=90?'优秀 🎉':score>=75?'良好 👍':score>=60?'及格 🙂':'继续努力 💪');
+  document.getElementById('scoreDesc').textContent =
+    `客观题答对 ${rightN} / ${scored.length} 题 · ${desc}` + (subN?` · 含 ${subN} 道论述题不计分`:'');
+  try{
+    const ps=progStat();
+    document.getElementById('resultProgress').textContent=`累计已刷 ${ps.done} / ${ps.total} 题，还有 ${ps.rest} 题没做过`;
+    const st=loadStats(); let ar=0,an=0;
+    STAT_TYPES.forEach(t=>{const b=st.by[t]||{r:0,w:0};ar+=b.r;an+=b.r+b.w;});
+    document.getElementById('resultStats').textContent = an?`累计作答 ${st.total} 次 · 总正确率 ${Math.round(ar/an*100)}%`:'';
+  }catch(e){}
+
+  const list=document.getElementById('reviewList'); list.innerHTML='';
+  review.forEach((r,i)=>{
+    const d=document.createElement('div'); d.className='review-q';
+    const src = r.q.src ? `<span style="font-size:12px;color:#9ca3af;font-weight:400;">（题库${r.q.src}）</span>` : '';
+    if(r.subjective){
+      d.innerHTML=`<div class="review-stem">${i+1}. ${r.q.stem} <span class="tag-correct" style="background:#e0edff;color:#2563eb;">主观题·不计分</span></div>
+        <div class="review-line">你的作答：<span>${r.yourDisp.replace(/</g,'&lt;').replace(/\n/g,'<br>')}</span></div>${src}`;
+    } else {
+      d.innerHTML=`<div class="review-stem">${i+1}. ${r.q.stem} <span class="${r.correct?'tag-correct':'tag-wrong'}">${r.correct?'正确':'错误'}</span></div>
+        <div class="review-line">你的答案：<span class="${r.correct?'right':'wrong'}">${r.yourDisp}</span></div>
+        <div class="review-line right">正确答案：${r.rightDisp}</div>
+        ${r.q.explain?`<div class="explain">解析：${r.q.explain}</div>`:''}${src}`;
+    }
+    list.appendChild(d);
+  });
+}
+
+function restartWrong(){
+  // 收集错题重新抽考
+  const wrongQ=[];
+  examQuestions.forEach((q,i)=>{
+    if(q.type==='essay') return;
+    const ua=userAnswers[i]; let correct=false;
+    if(q.type==='single'||q.type==='judge') correct=ua.single===q.answer;
+    else if(q.type==='multiple') correct=(ua.multiple||[]).join('')===q.answer;
+    else if(q.type==='blank'){ const v=(ua.blank||'').trim(); const a=Array.isArray(q.answer)?q.answer:[q.answer]; correct=a.some(x=>x.toLowerCase()===v.toLowerCase()); }
+    if(!correct) wrongQ.push(QUESTION_BANK.find(b=>b.stem===q.stem)||q);
+  });
+  if(wrongQ.length===0){ alert('没有错题，太棒了！'); return; }
+  const O2 = ['single','multiple','judge','essay'];
+  wrongQ.sort((a,b)=> O2.indexOf(a.type)-O2.indexOf(b.type));
+  examQuestions = wrongQ.map(q=>({...q}));
+  userAnswers = examQuestions.map(()=>({single:null,multiple:[],judge:null,blank:''}));
+  ANSWERED={}; CONFIRMED={}; STAT_RECORDED={};
+  curIdx=0;
+  document.getElementById('resultPage').classList.add('hidden');
+  document.getElementById('examPage').classList.remove('hidden');
+  remainSec = (parseInt(document.getElementById('setMinutes').value)||0)*60;
+  startTimer(); renderQ(); window.scrollTo(0,0);
+}
+
+function switchCourse(c){
+  if(c===COURSE) return;
+  setCourse(c); window.scrollTo(0,0);
+}
+function goHome(){ try{ renderWrongList(); renderProgress(); renderStats(); }catch(e){}
+  if(timerId) clearInterval(timerId);
+  document.getElementById('resultPage').classList.add('hidden');
+  document.getElementById('homePage').classList.remove('hidden');
+  window.scrollTo(0,0);
+}
+
+try{
+  var _lastC=null; try{ _lastC=localStorage.getItem('sizheng_course'); }catch(e){}
+  if(_lastC && COURSES[_lastC]){ COURSE=_lastC; QUESTION_BANK=COURSES[_lastC].bank; }
+  WRONG=loadWrong();
+  refreshBankInfo();
+  try{
+    const sub=document.querySelector('#homePage .sub');
+    if(sub) sub.textContent = COURSES[COURSE].name+' · 单选→多选→判断 顺序出卷 · 自动判分';
+  }catch(e){}
+  renderWrongList(); renderProgress(); renderStats();
+}catch(e){}
+try{
+  document.querySelectorAll('.course-tab').forEach(function(t){
+    t.addEventListener('click', function(){ switchCourse(t.dataset.c); });
+  });
+}catch(e){}
+</script>
+</body>
+</html>
